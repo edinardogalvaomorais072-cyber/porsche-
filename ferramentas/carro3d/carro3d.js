@@ -94,6 +94,8 @@ const LUZES = {
   // ao volante: luz de cima e da frente entrando pelo para-brisa, cabine acesa
   // cabine: luz quente dentro do carro (0 a 1), somada à das portas abertas
   cockpit:   { chave: [0.25, 1, 0.7],  forca: 3.0, cor: 0xf4f7ff, contra: 0.8, estudio: 0.4, expo: 1.15, leds: 1.0, cabine: 1 },
+  // a porta do motorista abrindo: luz de fora, do lado da porta, e a cabine já acendendo
+  cockpit_porta: { chave: [0.8, 0.9, -0.25], forca: 3.2, cor: 0xfff4e6, contra: 1.6, estudio: 1.2, expo: 1.1, leds: 1.0, cabine: 0.7 },
   // peça por peça
   cambio:    { chave: [-0.7, 0.8, 0.3],  forca: 2.8, cor: 0xfff1e0, contra: 1.6, estudio: 4.2, expo: 1.15, leds: 1.0 },
   suspensao: { chave: [-0.2, 0.9, 0.7],  forca: 3.2, cor: 0xffffff, contra: 2.4, estudio: 4.6, expo: 1.1,  leds: 1.2 },
@@ -104,6 +106,7 @@ const LUZES = {
   monte:     { chave: [-0.5, 1, 0.45],  forca: 3.2, cor: 0xffffff, contra: 1.8, estudio: 2.6, expo: 1.12, leds: 1.0 },
 };
 LUZES.monte_pintura = LUZES.monte_rodas = LUZES.monte_pincas = LUZES.monte_weissach = LUZES.monte;
+LUZES.cockpit_entrar = LUZES.cockpit_giros = LUZES.cockpit_pneus = LUZES.cockpit_oleo = LUZES.cockpit_volante = LUZES.cockpit;
 
 const CENAS = {
   topo:      { dir: [-0.66, 0.18, 0.73], dist: 10, alvo: [0, 1.05, 0],    lado: 0,  portas: 0, capo: 0 },
@@ -113,10 +116,29 @@ const CENAS = {
   // Aqui o botão "Abrir asa" abre e fecha a aba da asa (asa.js).
   pista:     { dir: [0.5, 0.45, -0.74], dist: 4.6, alvo: [-0.2, 1.1, -2], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.3, cel: 1.45 },
   testdrive: { dir: [0.75, 0.6, 0.55],   dist: 8.2, alvo: [0.1, 0.55, 0],  lado: 1,  portas: 1, capo: 1 },
-  // Ao volante: a câmera entra pela porta do motorista (lado +x, que é o lado
-  // da cena "pista") e para na altura dos olhos, olhando o volante e o
-  // conta-giros. fov: lente mais aberta, como o olhar de quem está sentado.
-  cockpit:   { dir: [0, 0.3, -0.95],     dist: 0.72, alvo: [0.34, 0.8, 0.4], lado: 0.55, portas: 1, capo: 0, local: 1, subir: 0.1, cel: 1, fov: 58 },
+  // Ao volante (pedido do Edinardo em 21/12: entrar pela porta, e não descer
+  // pelo teto). Uma parada por marco da seção, em ordem:
+  // 1. de fora, atrás da porta do motorista (lado +x, o mesmo da cena "pista"),
+  //    que abre enquanto a câmera chega; a do passageiro fica fechada;
+  // 2. no vão da porta, na altura do banco, já olhando o volante;
+  // 3. sentado, na altura dos olhos (lente aberta, como o olhar de quem dirige);
+  // 4. closes: conta-giros pelo vão de cima do volante, as telas dos lados
+  //    dele (uma de cada vez) e o volante de três quartos. Na saída, a câmera
+  //    volta pelo vão.
+  // Entre duas paradas, a câmera anda pelo caminho da rolagem (ver "trilho"),
+  // então nunca corta caminho pelo teto ou pelas colunas.
+  // carona: porta do passageiro (o padrão é igual a "portas")
+  // fovCel: lente no celular, onde a imagem é estreita e, dentro do carro, a
+  // câmera não tem como recuar; foco: o quanto a vinheta fecha no close
+  cockpit_porta:  { dir: [1.55, 0.5, -1.45], dist: 2.18, alvo: [0.75, 0.75, 0.15], lado: 0.5, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.08, cel: 1.45, fov: 34, fovCel: 48 },
+  cockpit_entrar: { dir: [0.75, 0.15, -0.55], dist: 0.94, alvo: [0.3, 0.8, 0.35], lado: 0.5, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.1, cel: 1, fov: 58, fovCel: 72 },
+  cockpit:        { dir: [0, 0.3, -0.95],     dist: 0.72, alvo: [0.34, 0.8, 0.4], lado: 0.55, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.1, cel: 1, fov: 58, fovCel: 66, foco: 0.4 },
+  cockpit_giros:  { dir: [0.005, 0.07, -0.39], dist: 0.4, alvo: [0.34, 0.79, 0.49], lado: 0.5, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.18, cel: 1, fov: 24, fovCel: 46, foco: 1 },
+  // as telas em dois tempos, da porta para o centro: a da esquerda (pneus) e a
+  // da direita (óleo, água e combustível), sempre do lado oposto ao texto
+  cockpit_pneus:  { dir: [0.17, 0.105, -0.34], dist: 0.39, alvo: [0.47, 0.795, 0.48], lado: 0.5, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.18, cel: 1, fov: 32, fovCel: 56, foco: 1 },
+  cockpit_oleo:   { dir: [0.23, 0.085, -0.36], dist: 0.44, alvo: [0.19, 0.795, 0.48], lado: 0.8, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.18, cel: 1, fov: 32, fovCel: 56, foco: 1 },
+  cockpit_volante:{ dir: [-0.24, 0.155, -0.23], dist: 0.37, alvo: [0.34, 0.745, 0.25], lado: 0.5, portas: 1, carona: 0, capo: 0, local: 1, subir: 0.18, cel: 1, fov: 42, fovCel: 64, foco: 1 },
   // Peça por peça: closes nas peças. local: a câmera gira junto com o carro
   // (se ele foi girado pelo botão), para continuar olhando a mesma peça.
   // O lado esquerdo do carro é +x; a frente é +z. As peças são vistas pelo lado
@@ -334,10 +356,11 @@ function iniciar() {
     brasaoNoVolante(raiz, { centro: disco.position.clone().addScaledVector(normal, 0.0015), normal, renderer });
   }
   const atual = { dir: new Vector3(...CENAS.topo.dir).normalize(), dist: CENAS.topo.dist, alvo: new Vector3(...CENAS.topo.alvo), lado: 0, giro: 0 };
-  const pedido = { dir: new Vector3(), dist: 0, alvo: new Vector3(), lado: 0, portas: 0, capo: 0, local: 0, subir: 0.16, fov: 30, cabine: 0 };
+  const pedido = { dir: new Vector3(), dist: 0, alvo: new Vector3(), lado: 0, portas: 0, carona: 0, capo: 0, local: 0, subir: 0.16, fov: 30, cabine: 0, foco: 0 };
   atual.fov = 30;
   atual.local = 0;
   atual.subir = 0.16;
+  atual.foco = 0;
   // subir: no celular, quanto a imagem sobe para o carro ficar acima do texto
   // direção e alvo da câmera já girados com o carro (cenas "local")
   const dirCam = new Vector3(), alvoCam = new Vector3(), EIXO_Y = new Vector3(0, 1, 0);
@@ -363,6 +386,13 @@ function iniciar() {
   const secoes = [...document.querySelectorAll("[data-cena]")];
   const engenharia = document.getElementById("engenharia");
   const suave = (t) => t * t * (3 - 2 * t);
+  // Trilho: a posição da rolagem vira um número (índice da parada + quanto já
+  // andou até a próxima). A câmera segue esse número com um pouco de atraso, e
+  // as paradas são calculadas a partir dele: assim ela passa por todas as
+  // paradas do caminho, mesmo numa rolagem rápida, em vez de ir em linha reta
+  // até a última (o que a faria atravessar o carro). Num salto grande, como um
+  // link do menu, ela vai direto, como antes.
+  let trilhoPedido = 0, trilho = null;
   function lerRolagem() {
     const meio = altura / 2;
     const centros = secoes.map((s) => {
@@ -376,6 +406,22 @@ function iniciar() {
       t = (meio - centros[i]) / (centros[i + 1] - centros[i]);
     }
     t = calmo.matches ? Math.round(t) : suave(Math.min(1, Math.max(0, t)));
+    trilhoPedido = i + t;
+    if (trilho === null || calmo.matches || Math.abs(trilhoPedido - trilho) > 2.5) trilho = trilhoPedido;
+    aplicarParadas(trilho);
+    // na seção de engenharia o carro some para dar lugar ao motor
+    if (engenharia) {
+      const r = engenharia.getBoundingClientRect();
+      const entra = Math.min(1, Math.max(0, (altura * 0.7 - r.top) / (altura * 0.4)));
+      const sai = Math.min(1, Math.max(0, (r.bottom - altura * 0.3) / (altura * 0.4)));
+      palco.style.opacity = estudio.style.opacity = String(1 - Math.min(entra, sai));
+    }
+  }
+
+  // Calcula a câmera, a luz e os pesos de cada seção num ponto do trilho
+  function aplicarParadas(u) {
+    const i = Math.min(Math.floor(u), secoes.length - 1);
+    const t = Math.min(1, u - i);
     // a seção "monte o seu" tem três paradas; vale a da última escolha
     const sa = secoes[i], sb = secoes[Math.min(i + 1, secoes.length - 1)];
     const nomeA = sa.dataset.cena === "monte" ? focoMonte : sa.dataset.cena;
@@ -390,8 +436,9 @@ function iniciar() {
       : (sa.dataset.cena === "topo" ? 1 - t : 0) + (sb.dataset.cena === "topo" ? t : 0);
     pesoPista = sa === sb ? +(sa.dataset.cena === "pista")
       : (sa.dataset.cena === "pista" ? 1 - t : 0) + (sb.dataset.cena === "pista" ? t : 0);
-    pesoCockpit = sa === sb ? +(sa.dataset.cena === "cockpit")
-      : (sa.dataset.cena === "cockpit" ? 1 - t : 0) + (sb.dataset.cena === "cockpit" ? t : 0);
+    // o "Ao volante" tem várias paradas (cockpit_porta, cockpit_giros...)
+    const noCarro = (s) => s.dataset.cena.startsWith("cockpit");
+    pesoCockpit = sa === sb ? +noCarro(sa) : (noCarro(sa) ? 1 - t : 0) + (noCarro(sb) ? t : 0);
     const a = CENAS[nomeA];
     const b = CENAS[nomeB];
     const mix = (x, y) => x + (y - x) * t;
@@ -401,10 +448,13 @@ function iniciar() {
     pedido.alvo.set(...a.alvo).lerp(new Vector3(...b.alvo), t);
     pedido.lado = estreito ? 0 : mix(a.lado, b.lado);
     pedido.portas = mix(a.portas, b.portas);
+    pedido.carona = mix(a.carona ?? a.portas, b.carona ?? b.portas);
     pedido.capo = mix(a.capo, b.capo);
     pedido.local = mix(a.local || 0, b.local || 0);
     pedido.subir = mix(a.subir ?? 0.16, b.subir ?? 0.16);
-    pedido.fov = mix(a.fov ?? 30, b.fov ?? 30);
+    const lente = (c) => (estreito ? c.fovCel ?? c.fov ?? 30 : c.fov ?? 30);
+    pedido.fov = mix(lente(a), lente(b));
+    pedido.foco = mix(a.foco || 0, b.foco || 0);
     const la = LUZES[nomeA];
     const lb = LUZES[nomeB];
     luzPedida.chave.set(...la.chave).normalize().lerp(new Vector3(...lb.chave).normalize(), t).normalize();
@@ -415,13 +465,6 @@ function iniciar() {
     luzPedida.expo = mix(la.expo, lb.expo);
     luzPedida.leds = mix(la.leds, lb.leds);
     pedido.cabine = mix(la.cabine || 0, lb.cabine || 0);
-    // na seção de engenharia o carro some para dar lugar ao motor
-    if (engenharia) {
-      const r = engenharia.getBoundingClientRect();
-      const entra = Math.min(1, Math.max(0, (altura * 0.7 - r.top) / (altura * 0.4)));
-      const sai = Math.min(1, Math.max(0, (r.bottom - altura * 0.3) / (altura * 0.4)));
-      palco.style.opacity = estudio.style.opacity = String(1 - Math.min(entra, sai));
-    }
   }
 
   let mixer = null, raiz = null, piso = 0;
@@ -580,7 +623,7 @@ function iniciar() {
   });
 
   const relogio = new Clock();
-  let quadro = null;
+  let quadro = null, focoAntes = "";
   function pedirQuadro() {
     if (!quadro) quadro = requestAnimationFrame(desenhar);
   }
@@ -591,6 +634,13 @@ function iniciar() {
     const dt = Math.min(relogio.getDelta(), 0.1);
     const k = calmo.matches ? 1 : 1 - Math.exp(-dt * 5);
     let mexendo = false;
+    // o trilho anda atrás da rolagem; as paradas saem do ponto em que ele está
+    if (trilho !== null && trilho !== trilhoPedido) {
+      trilho += (trilhoPedido - trilho) * (calmo.matches ? 1 : 1 - Math.exp(-dt * 8));
+      if (Math.abs(trilhoPedido - trilho) < 1e-4) trilho = trilhoPedido;
+      aplicarParadas(trilho);
+      mexendo = true;
+    }
 
     atual.dir.lerp(pedido.dir, k).normalize();
     atual.alvo.lerp(pedido.alvo, k);
@@ -599,6 +649,7 @@ function iniciar() {
     atual.local = chegar(atual.local, pedido.local, k);
     atual.subir = chegar(atual.subir, pedido.subir, k);
     atual.fov = chegar(atual.fov, pedido.fov, k);
+    atual.foco = chegar(atual.foco, pedido.foco, k);
     if (Math.abs(camera.fov - atual.fov) > 1e-3) { camera.fov = atual.fov; camera.updateProjectionMatrix(); }
     // abertura: multiplicadores de luz (0 = apagado) e a câmera chegando
     let mFarol = 1, mFacho = 1, mContra = 1, mLuz = 1;
@@ -638,7 +689,8 @@ function iniciar() {
     }
     if (atual.dir.distanceTo(pedido.dir) > 1e-3 || Math.abs(atual.dist - pedido.dist) > 1e-3 ||
         Math.abs(atual.lado - pedido.lado) > 1e-3 || Math.abs(atual.local - pedido.local) > 1e-3 ||
-        Math.abs(atual.subir - pedido.subir) > 1e-3 || Math.abs(atual.fov - pedido.fov) > 1e-3) mexendo = true;
+        Math.abs(atual.subir - pedido.subir) > 1e-3 || Math.abs(atual.fov - pedido.fov) > 1e-3 ||
+        Math.abs(atual.foco - pedido.foco) > 1e-3) mexendo = true;
 
     if (!arrasto && Math.abs(velGiro) > 0.02) {
       atual.giro += velGiro * dt;
@@ -724,7 +776,8 @@ function iniciar() {
     if (mixer) {
       const kp = calmo.matches ? 1 : 1 - Math.exp(-dt * 4);
       for (const nome in acoes) {
-        const daRolagem = nome === "Capo_Abrir" ? pedido.capo : pedido.portas;
+        // a porta do passageiro (direita, lado -x) pode ficar fechada enquanto a do motorista abre
+        const daRolagem = nome === "Capo_Abrir" ? pedido.capo : nome === "Porta_Direita_Abrir" ? pedido.carona : pedido.portas;
         const meta = Math.max(botoes[nome], daRolagem);
         aberturas[nome] = chegar(aberturas[nome], meta, kp);
         if (Math.abs(aberturas[nome] - meta) > 1e-3) mexendo = true;
@@ -744,6 +797,16 @@ function iniciar() {
       camera.setViewOffset(largura, altura, -atual.lado * largura * 0.22, subir, largura, altura);
     } else {
       camera.clearViewOffset();
+    }
+    // closes do "Ao volante": a vinheta fecha em volta do que a câmera mostra
+    // (o centro da imagem já deslocado para o lado do texto ou para cima)
+    const focoAgora = atual.foco < 0.01 ? "0" : [atual.foco.toFixed(2),
+      (50 + atual.lado * 22).toFixed(1) + "%", (50 - (estreito ? atual.subir : 0) * 100).toFixed(1) + "%"].join(" ");
+    if (focoAgora !== focoAntes) {
+      focoAntes = focoAgora;
+      const [f, x, y] = focoAgora.split(" ");
+      palco.style.setProperty("--foco", f);
+      if (x) { palco.style.setProperty("--foco-x", x); palco.style.setProperty("--foco-y", y); }
     }
     const sombraAgora = [giroTotal, luzAtual.chave.x, luzAtual.chave.y, luzAtual.chave.z,
       ...Object.values(aberturas), asa ? asa.aberta : 0].map((v) => v.toFixed(3)).join();
