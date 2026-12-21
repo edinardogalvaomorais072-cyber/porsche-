@@ -13,6 +13,8 @@ python vento_linhas.py /tmp/vento/carro-simples.glb vento-linhas.js   # com o bp
 
 O estúdio atrás do carro (parede, chão e horizonte) é CSS: `.estudio` em `site/css/style.css`. O `carro3d.js` move o horizonte (`--horizonte`) e a luz da parede (`--luz-x`) junto com a câmera.
 
+Em volta da vaga fica um galpão 3D (`site/modelo/garagem.glb`, carregado por `garagem.js` depois do carro). Como ele é preparado e como é iluminado e cortado está em `ferramentas/garagem/LEIAME.md`. Sem ele (se o arquivo não carregar), fica o fundo escuro do CSS.
+
 ```sh
 cd ferramentas/carro3d
 npm install
