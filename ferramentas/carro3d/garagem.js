@@ -245,5 +245,10 @@ export function criarGaragem({ renderer, ambiente }) {
     halo.material.opacity = 0.045 * f;
   }
 
-  return { grupo, animar };
+  // sem o reflexo do ambiente (placa de vídeo que não o desenha): tira o mapa
+  function semAmbiente() {
+    for (const m of comAmbiente) { m.envMap = null; m.needsUpdate = true; }
+  }
+
+  return { grupo, animar, semAmbiente };
 }

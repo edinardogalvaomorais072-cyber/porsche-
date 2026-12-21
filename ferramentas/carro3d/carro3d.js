@@ -7,7 +7,7 @@ import {
   ACESFilmicToneMapping, SRGBColorSpace, Clock, Vector3, Color, Box3, Mesh, PlaneGeometry,
   ShadowMaterial, MeshBasicMaterial, CanvasTexture, PCFSoftShadowMap, BoxGeometry, SphereGeometry,
   BackSide, PointLight, MathUtils, Sprite, SpriteMaterial, AdditiveBlending, CircleGeometry, MeshStandardMaterial,
-  Raycaster, Vector2, PropertyBinding,
+  Raycaster, Vector2, PropertyBinding, HemisphereLight,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -21,6 +21,7 @@ import { furarDiscos } from "./freios.js";
 import { prepararAsa } from "./asa.js";
 import { porBrasao, brasaoNoVolante } from "./brasao.js";
 import { prepararCarbono } from "./carbono.js";
+import { checarLuz } from "./checar-luz.js";
 
 const lugar = document.getElementById("carro-3d");      // espaço do carro no topo (tem a foto de espera)
 const aviso = document.getElementById("carro-estado");
@@ -262,6 +263,35 @@ function iniciar() {
   // Tapete de placas e luminária de hexágonos
   const garagem = criarGaragem({ renderer, ambiente: cena.environment });
   cena.add(garagem.grupo);
+  // Teste da luz (checar-luz.js): em algumas placas de vídeo o reflexo da
+  // garagem ou a sombra falham e o carro fica quase preto. Sem reflexo entra
+  // uma luz de reserva (céu e réguas das paredes, como no reflexo); sem
+  // sombra, a luz principal deixa de fazer sombra e fica só a de contato.
+  const teste = checarLuz(renderer, cena.environment);
+  document.documentElement.dataset.luz = [teste.ambiente ? "reflexo" : "reserva", teste.sombra ? "sombra" : "sem-sombra",
+    ...teste.leituras].join(" ");
+  const reserva = [];
+  if (!teste.ambiente) {
+    cena.environment = null;
+    garagem.semAmbiente();
+    reflexo.chao.visible = false;
+    const luzReserva = (l, forca, x, y, z) => {
+      l.intensity = l.userData.forca = forca;
+      l.position.set(x, y, z);
+      reserva.push(l);
+      cena.add(l);
+    };
+    luzReserva(new HemisphereLight(0xdde5f0, 0x26282c), 1.0, 0, 1, 0);
+    luzReserva(new DirectionalLight(0xe8ecf2), 1.6, -6.5, 1.6, 0.5);  // régua da parede
+    luzReserva(new DirectionalLight(0xe8ecf2), 1.1, 6.5, 1.6, -0.5);  // a outra, mais fraca
+    luzReserva(new DirectionalLight(0xffffff), 0.6, 0, 1.3, -7);      // fundo
+    luzReserva(new DirectionalLight(0xf6f8fc), 0.8, 0, 6, 0);         // luminária de hexágonos
+  }
+  if (!teste.sombra) {
+    renderer.shadowMap.enabled = false;
+    luz.castShadow = false;
+    chao.visible = false;
+  }
   // O que fica só no chão (sombra, poça, facho, halos) mora na camada 1:
   // a câmera principal vê tudo, a câmera do reflexo só vê o carro.
   for (const o of [chao, poca]) o.layers.set(1);
@@ -610,7 +640,7 @@ function iniciar() {
     const horizonte = ((1 - p.y) / 2) * H;
     const luzX = ((p.x + 1) / 2) * W + W * 0.1;
     renderer.shadowMap.needsUpdate = true;
-    reflexo.desenhar(renderer, cena, camera);
+    if (reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
     renderer.render(cena, camera);
     const promessa = comporFoto(renderer.domElement, horizonte, luzX, e.detail?.legenda || "");
     renderer.setPixelRatio(razao);
@@ -730,6 +760,7 @@ function iniciar() {
     recorte.position.set(-dirCam.x * 10, 4, -dirCam.z * 10);
     recorte.intensity = luzAtual.contra * mContra;
     cena.environmentIntensity = 1.5 * mLuz;
+    for (const l of reserva) l.intensity = l.userData.forca * mLuz;
     poca.material.opacity = 0.15 * mLuz; // zona clara da vaga, embaixo da luminária
     if (facho) facho.material.opacity = 0.2 * mFacho;
     // os softboxes refletidos andam com a cena e com o giro do carro
@@ -813,7 +844,7 @@ function iniciar() {
     if (sombraAgora !== sombraAntes) { renderer.shadowMap.needsUpdate = true; sombraAntes = sombraAgora; }
     marcarHorizonte();
     posicionarAcao();
-    if (raiz) reflexo.desenhar(renderer, cena, camera);
+    if (raiz && reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
     renderer.render(cena, camera);
     if (mexendo) pedirQuadro();
   }
