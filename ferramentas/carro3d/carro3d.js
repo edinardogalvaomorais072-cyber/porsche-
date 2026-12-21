@@ -570,6 +570,13 @@ function iniciar() {
     document.documentElement.classList.add("tem-3d");
     aviso.textContent = ""; // sem dica na tela: o espaço da linha continua, para o botão não subir no carro
     enquadrar();
+    // galpão em volta da vaga (garagem.js): chega depois do carro, para não
+    // atrasar a abertura, e acende aos poucos
+    let galpao = lugar.dataset.galpao;
+    if (window.GALPAO_GLB_B64) {
+      try { galpao = Uint8Array.from(atob(window.GALPAO_GLB_B64), (c) => c.charCodeAt(0)).buffer; } catch (e) { galpao = null; }
+    }
+    if (galpao) garagem.carregarGalpao(loader, galpao, pedirQuadro);
   };
   if (window.MODELO_GLB_B64) {
     try {
@@ -821,7 +828,7 @@ function iniciar() {
     camera.position.copy(dirCam).multiplyScalar(atual.dist).add(alvoCam);
     camera.lookAt(alvoCam);
     garagem.grupo.rotation.y = giroTotal; // a vaga gira junto com o carro
-    garagem.animar(camera.position.y - piso, mLuz);
+    if (garagem.animar(camera.position, piso, mLuz, calmo.matches)) mexendo = true;
     // desloca a imagem para o carro ficar do lado oposto ao texto
     const subir = estreito ? altura * atual.subir : 0; // no celular o carro fica na metade de cima
     if (Math.abs(atual.lado) > 1e-3 || subir) {

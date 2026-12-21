@@ -2,10 +2,12 @@
 // uma moldura vermelha em volta da vaga), uma luminária de hexágonos no teto e o
 // mesmo desenho de luz refletido na pintura. A foto que o Edinardo mandou serviu
 // só de referência: tudo aqui é desenhado no código.
+// Em volta da vaga fica um galpão de verdade (modelo 3D, ver GALPAO), pedido
+// dele em 21/12: "coloque o carro nesse ambiente", sem tirar o piso de placas.
 import {
   Scene, Group, Mesh, InstancedMesh, SphereGeometry, PlaneGeometry, CylinderGeometry,
   MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, BackSide, DoubleSide, Color, CanvasTexture,
-  SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending,
+  SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending, Plane,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -28,6 +30,24 @@ const AMBIENTE_PISO = 0.15;
 const MIOLO = { x: 2.0, z: 3.6 };
 const MOLDURA = { x: 2.4, z: 4.0 };
 const NX = 22, NZ = 30;
+
+// Galpão: "nfs no limits garage", de amogusstrikesback2 (Sketchfab, CC BY 4.0),
+// preparado por ferramentas/garagem/preparar.py (sem a malha de oclusão do jogo
+// e sem o logotipo pintado na porta de enrolar). Ele não recebe as luzes da
+// cena: as texturas já trazem o desenho e a sujeira, e a luz é uma poça
+// desenhada no próprio material, forte na vaga e caindo para as paredes e o
+// teto. Assim o galpão fica de fundo e o carro continua o mais claro da imagem.
+const GALPAO = {
+  centro: [0.5, -0.5], // ponto do chão do galpão que fica embaixo do carro (x, z)
+  giro: 0,             // giro do galpão em volta da vaga (radianos)
+  brilho: 0.62,        // força da textura no meio da poça de luz
+  perto: 4.5,          // metros do centro da vaga: até aqui a poça é cheia
+  longe: 12,           // daqui em diante fica só o "fundo"
+  fundo: 0.32,         // o que sobra de luz longe da vaga
+  alto: 0.4,           // o que sobra de luz no teto
+  raios: 0.22,         // fachos de luz das janelas
+  corte: 3.6,          // metros: do lado da câmera, o galpão some a partir daqui
+};
 
 // Centros dos 24 hexágonos: 5 colunas (4, 5, 6, 5 e 4), uma colmeia de uns
 // 4,4 x 6 m em cima da vaga, comprida no sentido do carro (z)
@@ -232,17 +252,114 @@ export function criarGaragem({ renderer, ambiente }) {
   // tudo na camada 1: a câmera do reflexo no chão só vê o carro
   grupo.traverse((m) => m.layers.set(1));
 
+  // Galpão: chega depois do carro (carregarGalpao) e acende aos poucos.
+  // Do lado da câmera ele é cortado por um plano em pé (corteFrente), senão
+  // as paredes e os móveis taparam o carro nas cenas de longe; com a câmera
+  // no alto, um plano deitado (corteTeto) tira o telhado.
+  renderer.localClippingEnabled = true;
+  const corteFrente = new Plane(), corteTeto = new Plane(new Vector3(0, -1, 0), 1000);
+  const doGalpao = [];   // materiais com a poça de luz: { material, base }
+  const poca = { centro: { value: new Vector3() } };
+  let galpao = null, acendeu = 0, inicio = 0;
+
+  // A poça de luz entra no material básico (sem luzes) depois da textura
+  function comPoca(material) {
+    material.onBeforeCompile = (sh) => {
+      sh.uniforms.uCentro = poca.centro;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vMundo;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vMundo;\nuniform vec3 uCentro;")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float dPoca = length(vMundo.xz - uCentro.xz);
+          float hPoca = vMundo.y - uCentro.y;
+          diffuseColor.rgb *= mix(1.0, ${GALPAO.fundo.toFixed(3)}, smoothstep(${GALPAO.perto.toFixed(2)}, ${GALPAO.longe.toFixed(2)}, dPoca))
+            * mix(1.0, ${GALPAO.alto.toFixed(3)}, smoothstep(2.0, 7.0, hPoca));`);
+    };
+    material.customProgramCacheKey = () => "galpao-poca";
+    return material;
+  }
+
+  function carregarGalpao(loader, origem, pronto) {
+    const usar = (gltf) => {
+      galpao = new Group();
+      const cena = gltf.scene;
+      cena.rotation.y = GALPAO.giro;
+      // o ponto "centro" do galpão vai para baixo do carro; o chão dele fica
+      // 2 cm abaixo do tapete de placas
+      const [cx, cz] = GALPAO.centro;
+      cena.position.set(-cx, -0.02, -cz).applyAxisAngle(new Vector3(0, 1, 0), GALPAO.giro);
+      cena.traverse((o) => {
+        if (!o.isMesh) return;
+        const velho = o.material, nome = velho.name || "";
+        o.layers.set(1);
+        o.castShadow = o.receiveShadow = false;
+        o.frustumCulled = true;
+        if (/godrays/.test(nome)) {
+          // fachos de luz das janelas: somam luz, sem a poça
+          o.material = new MeshBasicMaterial({
+            map: velho.map, transparent: true, depthWrite: false, blending: AdditiveBlending,
+            side: DoubleSide, opacity: 0, clippingPlanes: [corteFrente, corteTeto],
+          });
+          o.renderOrder = 2;
+          doGalpao.push({ material: o.material, raios: true });
+        } else {
+          const chao = /ground/.test(nome);
+          o.material = comPoca(new MeshBasicMaterial({
+            map: velho.map, side: DoubleSide, color: 0x000000,
+            // o chão não tapa nada: fica inteiro até as paredes
+            clippingPlanes: chao ? [] : [corteFrente, corteTeto],
+          }));
+          if (chao) o.renderOrder = -5;
+          doGalpao.push({ material: o.material });
+        }
+        velho.dispose();
+      });
+      galpao.add(cena);
+      grupo.add(galpao);
+      inicio = performance.now();
+      pronto?.();
+    };
+    if (origem instanceof ArrayBuffer) loader.parse(origem, "", usar, () => {});
+    else loader.load(origem, usar, undefined, () => {}); // sem o galpão, fica o fundo escuro de antes
+  }
+
   // A luminária só aparece quando a câmera está bem abaixo dela: de cima ela
   // taparia o carro, e quase na altura dela vira um risco no alto da tela.
   // Acende junto com a luz da cena na abertura, e o piso também.
+  // Devolve true enquanto o galpão ainda está acendendo (pede outro quadro).
   const comAmbiente = [material, acabamento, concreto.material];
-  function animar(alturaCamera, ligada) {
+  function animar(olho, piso, ligada, calmo = false) {
+    const alturaCamera = olho.y - piso;
     for (const m of comAmbiente) m.envMapIntensity = AMBIENTE_PISO * ligada;
     const f = Math.min(1, Math.max(0, (ALTURA_LUZ - 1.1 - alturaCamera) / 0.6)) * ligada;
     luminaria.visible = f > 0.01;
     nucleo.material.opacity = f;
     brilho.material.opacity = 0.14 * f;
     halo.material.opacity = 0.045 * f;
+    if (!galpao) return false;
+    // acende em 0,9 s depois de chegar (na hora, com "reduzir movimento")
+    acendeu = calmo ? 1 : Math.min(1, (performance.now() - inicio) / 900);
+    const luz = ligada * acendeu * acendeu;
+    for (const g of doGalpao) {
+      if (g.raios) g.material.opacity = GALPAO.raios * luz;
+      else g.material.color.setScalar(GALPAO.brilho * luz);
+    }
+    // o concreto que sumia no escuro dá lugar ao chão do galpão
+    concreto.visible = acendeu < 1;
+    concreto.material.opacity = 1 - acendeu;
+    poca.centro.value.set(0, piso, 0);
+    // plano em pé: some o que está entre a câmera e o carro, a partir de
+    // GALPAO.corte metros do centro da vaga
+    const h = Math.hypot(olho.x, olho.z) || 1;
+    corteFrente.normal.set(-olho.x / h, 0, -olho.z / h);
+    corteFrente.constant = GALPAO.corte;
+    // plano deitado: com a câmera acima de 4,5 m o telhado vai sumindo de
+    // cima para baixo, até cortar tudo acima de 3,2 m
+    const alto = Math.min(1, Math.max(0, (alturaCamera - 4.5) / 2));
+    corteTeto.constant = piso + 30 - (30 - 3.2) * alto * alto * (3 - 2 * alto);
+    return acendeu < 1;
   }
 
   // sem o reflexo do ambiente (placa de vídeo que não o desenha): tira o mapa
@@ -250,5 +367,5 @@ export function criarGaragem({ renderer, ambiente }) {
     for (const m of comAmbiente) { m.envMap = null; m.needsUpdate = true; }
   }
 
-  return { grupo, animar, semAmbiente };
+  return { grupo, animar, semAmbiente, carregarGalpao };
 }
