@@ -7,7 +7,8 @@
 import {
   Scene, Group, Mesh, InstancedMesh, SphereGeometry, PlaneGeometry, CylinderGeometry,
   MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, BackSide, DoubleSide, Color, CanvasTexture,
-  SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending, Plane,
+  SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending, Plane, WebGLRenderer, ACESFilmicToneMapping,
+  Vector2,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -256,11 +257,16 @@ export function criarGaragem({ renderer, ambiente }) {
   // Do lado da câmera ele é cortado por um plano em pé (corteFrente), senão
   // as paredes e os móveis taparam o carro nas cenas de longe; com a câmera
   // no alto, um plano deitado (corteTeto) tira o telhado.
+  // Ele é desenhado numa tela própria, atrás da página (dentro do .estudio),
+  // e o carro na tela de cima: assim o letreiro "GT3 RS" do topo, que fica
+  // entre as duas, continua aparecendo atrás do carro e na frente do galpão.
   renderer.localClippingEnabled = true;
   const corteFrente = new Plane(), corteTeto = new Plane(new Vector3(0, -1, 0), 1000);
   const doGalpao = [];   // materiais com a poça de luz: { material, base }
   const poca = { centro: { value: new Vector3() } };
   let galpao = null, acendeu = 0, inicio = 0;
+  let fundo = null, cenaFundo = null, suporte = null; // tela, cena e giro do galpão
+  const tamanho = new Vector2();
 
   // A poça de luz entra no material básico (sem luzes) depois da textura
   function comPoca(material) {
@@ -281,7 +287,7 @@ export function criarGaragem({ renderer, ambiente }) {
     return material;
   }
 
-  function carregarGalpao(loader, origem, pronto) {
+  function carregarGalpao(loader, origem, { lugar, pronto } = {}) {
     const usar = (gltf) => {
       galpao = new Group();
       const cena = gltf.scene;
@@ -317,7 +323,23 @@ export function criarGaragem({ renderer, ambiente }) {
         velho.dispose();
       });
       galpao.add(cena);
-      grupo.add(galpao);
+      try {
+        fundo = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+        fundo.outputColorSpace = SRGBColorSpace;
+        fundo.toneMapping = ACESFilmicToneMapping;
+        fundo.localClippingEnabled = true;
+        fundo.setClearColor(0x000000, 0);
+        fundo.domElement.className = "estudio__galpao";
+        lugar.appendChild(fundo.domElement);
+        cenaFundo = new Scene();
+        suporte = new Group();
+        suporte.add(galpao);
+        cenaFundo.add(suporte);
+      } catch (e) {
+        // sem uma segunda tela, o galpão entra na cena do carro (o letreiro fica atrás dele)
+        fundo = null;
+        grupo.add(galpao);
+      }
       inicio = performance.now();
       pronto?.();
     };
@@ -362,10 +384,25 @@ export function criarGaragem({ renderer, ambiente }) {
     return acendeu < 1;
   }
 
+  // Desenha o galpão na tela de trás com a mesma câmera, o mesmo giro e o
+  // mesmo tamanho da tela do carro. Chamar logo depois de desenhar o carro.
+  function desenharGalpao(camera) {
+    if (!fundo) return;
+    renderer.getDrawingBufferSize(tamanho);
+    if (fundo.domElement.width !== tamanho.x || fundo.domElement.height !== tamanho.y) {
+      fundo.setPixelRatio(1);
+      fundo.setSize(tamanho.x, tamanho.y, false);
+    }
+    suporte.position.copy(grupo.position);
+    suporte.rotation.copy(grupo.rotation);
+    fundo.toneMappingExposure = renderer.toneMappingExposure;
+    fundo.render(cenaFundo, camera);
+  }
+
   // sem o reflexo do ambiente (placa de vídeo que não o desenha): tira o mapa
   function semAmbiente() {
     for (const m of comAmbiente) { m.envMap = null; m.needsUpdate = true; }
   }
 
-  return { grupo, animar, semAmbiente, carregarGalpao };
+  return { grupo, animar, semAmbiente, carregarGalpao, desenharGalpao, telaGalpao: () => fundo?.domElement };
 }

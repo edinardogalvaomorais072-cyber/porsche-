@@ -18,4 +18,5 @@ No site (`garagem.js`, `GALPAO`):
 - não recebe as luzes da cena: a luz é uma poça desenhada no material, forte na vaga e caindo para as paredes e o teto, para o carro continuar sendo o mais claro da imagem;
 - do lado da câmera, um plano em pé corta paredes e móveis a partir de `GALPAO.corte` metros do centro da vaga (senão eles tapariam o carro nas cenas de longe); com a câmera no alto, um plano deitado tira o telhado;
 - gira junto com o carro, como a vaga;
+- é desenhado numa tela própria dentro do `.estudio` (atrás da página), e o carro na tela de cima: assim o letreiro "GT3 RS" do topo fica entre os dois, atrás do carro e na frente do galpão;
 - `GALPAO.centro` e `GALPAO.giro` dizem onde a vaga fica dentro do galpão.

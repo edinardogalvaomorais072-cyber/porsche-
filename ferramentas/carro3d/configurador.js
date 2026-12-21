@@ -178,7 +178,7 @@ totalEmissiveRadiance += vec3(0.85, 0.9, 1.0) * 0.05 * sin(3.14159 * uOnda) * (1
 
 // Foto da configuração: o fundo do estúdio (que na página é CSS) é
 // redesenhado atrás do carro, com a legenda embaixo.
-export function comporFoto(carro, horizonte, luzX, legenda) {
+export function comporFoto(carro, horizonte, luzX, legenda, galpao) {
   const w = carro.width, h = carro.height;
   const tela = document.createElement("canvas");
   tela.width = w; tela.height = h;
@@ -214,6 +214,7 @@ export function comporFoto(carro, horizonte, luzX, legenda) {
   c.fillStyle = curva;
   c.fillRect(0, topoChao, w, 3.2 * vh);
 
+  if (galpao) c.drawImage(galpao, 0, 0, w, h); // o galpão 3D, desenhado numa tela própria
   c.drawImage(carro, 0, 0);
 
   const vinheta = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.55);
