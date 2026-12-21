@@ -166,32 +166,43 @@ if (letreiro) {
   pedir();
 }
 
-// Peça por peça: a peça ativa é a do marco mais perto do meio da tela.
-// A câmera do carro segue os mesmos marcos (data-cena), no carro3d.js.
-{
-  const pecas = [...document.querySelectorAll("#pecas-lista .peca")];
-  const marcos = [...document.querySelectorAll(".pecas__marcos > div")];
-  const tracos = [...document.querySelectorAll(".pecas__progresso span")];
+// Peça por peça e Ao volante: o texto ativo é o do marco mais perto do meio
+// da tela. A câmera do carro segue os mesmos marcos (data-cena), no carro3d.js.
+// No "Ao volante", vários marcos mostram o mesmo texto (data-passo).
+function seguirMarcos(itens, marcos, tracos, primeiroTraco = 0) {
+  if (!itens.length || !marcos.length) return;
   let antes = -1;
   const atualizar = () => {
     const meio = window.innerHeight / 2;
-    let ativa = 0, melhor = Infinity;
+    let perto = 0, melhor = Infinity;
     marcos.forEach((m, n) => {
       const r = m.getBoundingClientRect();
       const d = Math.abs(r.top + r.height / 2 - meio);
-      if (d < melhor) { melhor = d; ativa = n; }
+      if (d < melhor) { melhor = d; perto = n; }
     });
+    const ativa = marcos[perto].dataset.passo !== undefined ? +marcos[perto].dataset.passo : perto;
     if (ativa === antes) return;
     antes = ativa;
-    pecas.forEach((p, n) => p.classList.toggle("ativa", n === ativa));
-    tracos.forEach((t, n) => t.classList.toggle("feito", n <= ativa));
+    itens.forEach((p, n) => p.classList.toggle("ativa", n === ativa));
+    tracos.forEach((t, n) => t.classList.toggle("feito", n + primeiroTraco <= ativa));
   };
-  if (pecas.length && marcos.length) {
-    window.addEventListener("scroll", atualizar, { passive: true });
-    window.addEventListener("resize", atualizar);
-    atualizar();
-  }
+  window.addEventListener("scroll", atualizar, { passive: true });
+  window.addEventListener("resize", atualizar);
+  atualizar();
 }
+seguirMarcos(
+  [...document.querySelectorAll("#pecas-lista .peca")],
+  [...document.querySelectorAll(".pecas__marcos > div")],
+  [...document.querySelectorAll(".pecas__progresso span")],
+);
+// o primeiro texto do "Ao volante" é a chegada (porta e banco); os traços
+// contam só as três partes vistas de perto
+seguirMarcos(
+  [...document.querySelectorAll("#cockpit-lista .cockpit__passo")],
+  [...document.querySelectorAll(".cockpit__marcos > div")],
+  [...document.querySelectorAll(".cockpit__progresso span")],
+  1,
+);
 
 // Monte o seu: cada escolha troca a cor do carro 3D (carro3d.js ouve "configurar")
 const monte = document.getElementById("monte-form");
