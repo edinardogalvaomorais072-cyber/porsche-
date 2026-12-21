@@ -576,7 +576,7 @@ function iniciar() {
     if (window.GALPAO_GLB_B64) {
       try { galpao = Uint8Array.from(atob(window.GALPAO_GLB_B64), (c) => c.charCodeAt(0)).buffer; } catch (e) { galpao = null; }
     }
-    if (galpao) garagem.carregarGalpao(loader, galpao, pedirQuadro);
+    if (galpao) garagem.carregarGalpao(loader, galpao, { lugar: estudio, pronto: pedirQuadro });
   };
   if (window.MODELO_GLB_B64) {
     try {
@@ -648,8 +648,10 @@ function iniciar() {
     const luzX = ((p.x + 1) / 2) * W + W * 0.1;
     renderer.shadowMap.needsUpdate = true;
     if (reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
+    garagem.animar(camera.position, piso, 1, true);
     renderer.render(cena, camera);
-    const promessa = comporFoto(renderer.domElement, horizonte, luzX, e.detail?.legenda || "");
+    garagem.desenharGalpao(camera);
+    const promessa = comporFoto(renderer.domElement, horizonte, luzX, e.detail?.legenda || "", garagem.telaGalpao());
     renderer.setPixelRatio(razao);
     sombraAntes = "";
     enquadrar();
@@ -853,6 +855,7 @@ function iniciar() {
     posicionarAcao();
     if (raiz && reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
     renderer.render(cena, camera);
+    garagem.desenharGalpao(camera);
     if (mexendo) pedirQuadro();
   }
 

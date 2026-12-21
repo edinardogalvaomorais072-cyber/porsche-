@@ -873,6 +873,13 @@ html:not(.tem-3d) .monte__grupo, html:not(.tem-3d) .monte__resumo { display: non
 .palco-3d canvas { display: block; width: 100%; height: 100%; }
 .aviso, .topo, .hero, .motor, .pista, .test-drive, .rodape { position: relative; }
 .tem-3d .hero__letreiro { position: relative; z-index: -1; }
+/* na frente do galpão 3D (parede de tijolo, mais clara que o fundo pintado):
+   uma sombra larga atrás do letreiro e o contorno um pouco mais aceso, para
+   ele continuar legível */
+.tem-3d .hero__letreiro {
+  background: radial-gradient(ellipse 58% 70% at 50% 52%, rgb(6 7 8 / .62), rgb(6 7 8 / .3) 55%, transparent 100%);
+}
+.tem-3d .letra__traco { stroke: rgb(231 230 225 / .5); }
 .tem-3d .carro-3d__foto { visibility: hidden; }
 
 @media (min-width: 860px) {
@@ -1024,6 +1031,9 @@ html:not(.tem-3d) .monte__grupo, html:not(.tem-3d) .monte__resumo { display: non
   opacity: .07;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.2 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
+/* galpão 3D em volta da vaga (garagem.js): tela própria, por cima do fundo
+   pintado e atrás do letreiro do topo, que assim continua atrás do carro */
+.estudio__galpao { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; }
 html:not(.tem-3d) .estudio { display: none; }
 /* o chão do estúdio é mais claro que a página: uma sombra larga e escura
    atrás dos textos mantém a leitura sobre ele */
