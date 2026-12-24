@@ -152,9 +152,18 @@ a { color: inherit; }
 .topo nav a:not(.botao) { text-decoration: none; color: var(--cinza); font-weight: 500; }
 /* iPad em pé e telas médias: o botão de test drive do topo sai, porque o do
    carro aparece logo abaixo, na mesma tela; assim os links cabem numa linha */
-@media (min-width: 720px) and (max-width: 999px) {
-  .topo nav { gap: 1.25rem; }
+@media (min-width: 728px) and (max-width: 999px) {
+  .topo nav { gap: 1rem; }
   .topo nav .botao { display: none; }
+}
+/* iPad mini em pé: a marca encolhe como no celular para os links caberem */
+@media (min-width: 728px) and (max-width: 799px) {
+  .marca__carro { width: 6.75rem; }
+  .marca__nome { font-size: .7rem; }
+}
+/* telas um pouco maiores (iPad deitado): o botão fica, com os itens mais juntos */
+@media (min-width: 1000px) and (max-width: 1099px) {
+  .topo nav { gap: 1.25rem; }
 }
 .topo nav a:not(.botao):hover { color: var(--giz); }
 /* botão de tela cheia: só o ícone, ao lado do test drive */
@@ -928,8 +937,8 @@ html:not(.tem-3d) .monte__grupo, html:not(.tem-3d) .monte__resumo { display: non
   #form-td { grid-template-columns: 1fr; }
   #form-td .botao { justify-self: start; }
 }
-/* abaixo de 720 px os links não cabem ao lado da marca: fica só o botão, como no celular */
-@media (max-width: 719px) {
+/* abaixo de 728 px os links não cabem ao lado da marca: fica só o botão, como no celular */
+@media (max-width: 727px) {
   .topo nav a:not(.botao) { display: none; }
 }
 @media (max-width: 560px) {
