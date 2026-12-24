@@ -3,6 +3,7 @@
   --asfalto: #1A1C1E;   /* fundo */
   --grafite: #26292C;   /* superfícies */
   --linha: #3A3E42;
+  --fio: rgb(231 230 225 / .2); /* linha fina entre itens de uma lista */
   --cinza: #9A9EA3;     /* texto secundário */
   --giz: #E7E6E1;       /* texto principal */
   --lanterna: #E0352B;  /* só para a faixa vermelha do conta-giros e erros */
@@ -427,7 +428,7 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
 }
 .pista h2 { font-size: var(--t-2); }
 .detalhes { margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
-.detalhes div { border-top: 2px solid var(--giz); padding-top: 1.1rem; }
+.detalhes div { border-top: 1px solid var(--fio); padding-top: 1.1rem; }
 .detalhes dt { font-family: var(--titulo); font-weight: 600; font-size: var(--t-1); }
 .detalhes dd { margin: .5rem 0 0; color: var(--cinza); }
 /* botão que abre e fecha a asa traseira no 3D (só aparece com o carro carregado) */
@@ -463,7 +464,7 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
   transition: opacity .35s ease, transform .35s ease, visibility 0s linear .35s;
 }
 .cockpit__passo.ativa { position: relative; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-.cockpit__passo h3 { font-size: var(--t-1); font-weight: 600; border-top: 2px solid var(--giz); padding-top: 1.1rem; }
+.cockpit__passo h3 { font-size: var(--t-1); font-weight: 600; border-top: 1px solid var(--fio); padding-top: 1.1rem; }
 .cockpit__passo p { margin-top: .5rem; color: var(--cinza); }
 .cockpit__intro { max-width: 34ch; }
 .cockpit__passo .cockpit__intro { margin-top: 0; }
@@ -520,7 +521,7 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
   transition: opacity .35s ease, transform .35s ease;
 }
 .peca.ativa { opacity: 1; transform: none; }
-.peca h3 { font-size: var(--t-1); font-weight: 600; border-top: 2px solid var(--giz); padding-top: 1.1rem; }
+.peca h3 { font-size: var(--t-1); font-weight: 600; border-top: 1px solid var(--fio); padding-top: 1.1rem; }
 /* a peça recortada entra deslizando um pouco quando o marco dela chega; o
    espaço dela só se abre na peça ativa, então o painel cresce e encolhe macio */
 .peca__foto {
