@@ -141,7 +141,20 @@ a { color: inherit; }
   .marca__nome { font-size: .7rem; }
 }
 .topo nav { display: flex; align-items: center; gap: 1.75rem; }
+/* cada link fica numa linha só: se um dia faltar espaço, o menu inteiro desce
+   para baixo da marca, em vez de quebrar "Monte o seu" em duas linhas
+   (no celular o topo fica como sempre foi) */
+@media (min-width: 561px) {
+  .topo { flex-wrap: wrap; }
+  .topo nav a { white-space: nowrap; }
+}
 .topo nav a:not(.botao) { text-decoration: none; color: var(--cinza); font-weight: 500; }
+/* iPad em pé e telas médias: o botão de test drive do topo sai, porque o do
+   carro aparece logo abaixo, na mesma tela; assim os links cabem numa linha */
+@media (min-width: 720px) and (max-width: 999px) {
+  .topo nav { gap: 1.25rem; }
+  .topo nav .botao { display: none; }
+}
 .topo nav a:not(.botao):hover { color: var(--giz); }
 /* botão de tela cheia: só o ícone, ao lado do test drive */
 .tela-cheia {
@@ -914,8 +927,11 @@ html:not(.tem-3d) .monte__grupo, html:not(.tem-3d) .monte__resumo { display: non
   #form-td { grid-template-columns: 1fr; }
   #form-td .botao { justify-self: start; }
 }
-@media (max-width: 560px) {
+/* abaixo de 720 px os links não cabem ao lado da marca: fica só o botão, como no celular */
+@media (max-width: 719px) {
   .topo nav a:not(.botao) { display: none; }
+}
+@media (max-width: 560px) {
   .conta-giros { grid-template-columns: minmax(0, 1fr) 5rem; gap: 1rem; }
   .carro-3d { aspect-ratio: 4 / 3; margin-top: 5rem; }
   .carro-3d__controles { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
