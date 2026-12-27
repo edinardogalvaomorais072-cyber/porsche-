@@ -17,6 +17,7 @@ import { criarReflexo } from "./reflexo.js";
 import { prepararCores, comporFoto } from "./configurador.js";
 import { criarVento } from "./vento.js";
 import { detalharCockpit } from "./cockpit.js";
+import { prepararCambio } from "./cambio.js";
 import { furarDiscos } from "./freios.js";
 import { prepararAsa } from "./asa.js";
 import { porBrasao, brasaoNoVolante } from "./brasao.js";
@@ -108,6 +109,8 @@ const LUZES = {
 };
 LUZES.monte_pintura = LUZES.monte_rodas = LUZES.monte_pincas = LUZES.monte_weissach = LUZES.monte;
 LUZES.cockpit_entrar = LUZES.cockpit_giros = LUZES.cockpit_pneus = LUZES.cockpit_oleo = LUZES.cockpit_volante = LUZES.cockpit;
+// câmbio: dentro do carro, com a mesma luz do "Ao volante"
+LUZES.cambio_volante = LUZES.cambio_marchas = LUZES.cambio_fim = LUZES.cockpit;
 
 const CENAS = {
   topo:      { dir: [-0.66, 0.18, 0.73], dist: 10, alvo: [0, 1.05, 0],    lado: 0,  portas: 0, capo: 0 },
@@ -145,6 +148,13 @@ const CENAS = {
   // O lado esquerdo do carro é +x; a frente é +z. As peças são vistas pelo lado
   // direito (-x), para a câmera não cruzar o carro a cada troca.
   cambio:    { dir: [-1, 0.35, 0.3],     dist: 4.6, alvo: [-0.3, 0.75, 0.1],  lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26 },
+  // Câmbio em cena (27/12, cambio.js): de fora, a câmera entra pela porta do
+  // passageiro, olha o volante de lado e chega por trás dele, entre o
+  // conta-giros e a borboleta do "+". Do volante ao fim, a rolagem sobe as
+  // marchas de 1 a 7; a câmera vai chegando mais perto enquanto isso.
+  cambio_volante: { dir: [-0.35, 0.135, -0.36], dist: 0.52,  alvo: [0.3, 0.765, 0.36],  lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 42, fovCel: 62, foco: 0.5 },
+  cambio_marchas: { dir: [-0.11, 0.085, -0.36], dist: 0.386, alvo: [0.31, 0.775, 0.42], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 40, fovCel: 58, foco: 0.8 },
+  cambio_fim:     { dir: [-0.09, 0.09, -0.3],   dist: 0.326, alvo: [0.315, 0.755, 0.43], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.2,  cel: 1, fov: 36, fovCel: 62, foco: 1 },
   suspensao: { dir: [-0.55, 0.1, 0.83],  dist: 3.8, alvo: [-0.8, 0.38, 1.2],  lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   freios:    { dir: [-0.97, 0.12, -0.2], dist: 3.6, alvo: [-0.8, 0.36, -1.25], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   aero:      { dir: [-0.6, 0.42, -0.68], dist: 11, alvo: [0, 0.65, -0.3],     lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
@@ -423,6 +433,8 @@ function iniciar() {
   // até a última (o que a faria atravessar o carro). Num salto grande, como um
   // link do menu, ela vai direto, como antes.
   let trilhoPedido = 0, trilho = null;
+  const cambioDe = secoes.findIndex((s) => s.dataset.cena === "cambio_volante");
+  const cambioAte = secoes.findIndex((s) => s.dataset.cena === "cambio_fim");
   function lerRolagem() {
     const meio = altura / 2;
     const centros = secoes.map((s) => {
@@ -437,6 +449,12 @@ function iniciar() {
     }
     t = calmo.matches ? Math.round(t) : suave(Math.min(1, Math.max(0, t)));
     trilhoPedido = i + t;
+    // câmbio: do marco "cambio_volante" ao "cambio_fim", a rolagem sobe as
+    // marchas (em linha reta, sem parar nos marcos do meio)
+    if (cambioDe >= 0 && cambioAte > cambioDe) {
+      cambioPedido = Math.min(1, Math.max(0, (meio - centros[cambioDe]) / (centros[cambioAte] - centros[cambioDe])));
+      if (calmo.matches) cambioAtual = cambioPedido;
+    }
     if (trilho === null || calmo.matches || Math.abs(trilhoPedido - trilho) > 2.5) trilho = trilhoPedido;
     aplicarParadas(trilho);
     // na seção de engenharia o carro some para dar lugar ao motor
@@ -469,6 +487,9 @@ function iniciar() {
     // o "Ao volante" tem várias paradas (cockpit_porta, cockpit_giros...)
     const noCarro = (s) => s.dataset.cena.startsWith("cockpit");
     pesoCockpit = sa === sb ? +noCarro(sa) : (noCarro(sa) ? 1 - t : 0) + (noCarro(sb) ? t : 0);
+    // o câmbio do "Peça por peça" também (cambio, cambio_volante...)
+    const noCambio = (s) => s.dataset.cena.startsWith("cambio");
+    pesoCambio = sa === sb ? +noCambio(sa) : (noCambio(sa) ? 1 - t : 0) + (noCambio(sb) ? t : 0);
     const a = CENAS[nomeA];
     const b = CENAS[nomeB];
     const mix = (x, y) => x + (y - x) * t;
@@ -536,6 +557,7 @@ function iniciar() {
     const weissach = !!raiz.getObjectByName("Modelo_Weissach");
     if (!weissach) cobrirEscudo();
     cockpit = detalharCockpit(raiz, { celular });
+    cambio = prepararCambio(raiz);
     furarDiscos(raiz, { celular, renderer });
     asa = prepararAsa(raiz);
     if (!weissach) porBrasao(raiz, { renderer }); // brasão na ponta do capô (preso ao pivô do capô)
@@ -601,6 +623,9 @@ function iniciar() {
   // Ao volante: telas, conta-giros e cronômetro do interior (cockpit.js)
   let cockpit = null;
   let pesoCockpit = 0;
+  // Câmbio do "Peça por peça": marchas que sobem com a rolagem (cambio.js)
+  let cambio = null;
+  let pesoCambio = 0, cambioPedido = 0, cambioAtual = 0;
   let pesoTopo = 1;
   // Asa traseira: a aba abre e fecha pelo botão da seção "pista"; ao sair da
   // seção, ela fecha e o botão volta a "Abrir asa"
@@ -805,7 +830,19 @@ function iniciar() {
         h.risco.material.opacity = 0.7 * t * mFarol * escuro;
       }
     }
-    if (cockpit && cockpit.animar(dt, giroMotor, pesoCockpit > 0.05)) mexendo = true;
+    // câmbio: a rolagem anda e as marchas vão atrás, um pouco suavizadas
+    let giroPonteiro = giroMotor;
+    if (cambio) {
+      if (cambioAtual !== cambioPedido) {
+        cambioAtual += (cambioPedido - cambioAtual) * (1 - Math.exp(-dt * 7));
+        if (Math.abs(cambioPedido - cambioAtual) < 1e-4) cambioAtual = cambioPedido;
+        mexendo = true;
+      }
+      const c = cambio.animar(dt, cambioAtual, pesoCambio, calmo.matches);
+      if (c.mexendo) mexendo = true;
+      if (pesoCambio > 0.02) giroPonteiro = giroMotor + (c.giro - giroMotor) * Math.min(1, pesoCambio);
+    }
+    if (cockpit && cockpit.animar(dt, giroPonteiro, pesoCockpit > 0.05 || pesoCambio > 0.05)) mexendo = true;
     if (asaPedida && pesoPista < 0.02) {
       asaPedida = 0;
       if (botaoAsa) marcarBotao(botaoAsa, false);
