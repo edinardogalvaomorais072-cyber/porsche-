@@ -113,6 +113,9 @@ LUZES.monte_pintura = LUZES.monte_rodas = LUZES.monte_pincas = LUZES.monte_weiss
 LUZES.cockpit_entrar = LUZES.cockpit_giros = LUZES.cockpit_pneus = LUZES.cockpit_oleo = LUZES.cockpit_volante = LUZES.cockpit;
 // câmbio: dentro do carro, na alavanca, com a mesma luz do "Ao volante"
 LUZES.cambio_alavanca = LUZES.cambio_meio = LUZES.cambio_fim = LUZES.cockpit;
+// entrada do câmbio pela porta do passageiro: a luz da porta do "Ao volante", espelhada
+LUZES.cambio_porta = { ...LUZES.cockpit_porta, chave: [-0.8, 0.9, -0.25] };
+LUZES.cambio_entrar = LUZES.cockpit;
 // conta-giros do câmbio: também dentro do carro
 LUZES.cambio_volante = LUZES.cambio_marchas = LUZES.cambio_giros = LUZES.cockpit;
 // freio: chegando perto, a mesma luz; no fim, a garagem escurece para o disco quente aparecer
@@ -154,20 +157,27 @@ const CENAS = {
   // (se ele foi girado pelo botão), para continuar olhando a mesma peça.
   // O lado esquerdo do carro é +x; a frente é +z. As peças são vistas pelo lado
   // direito (-x), para a câmera não cruzar o carro a cada troca.
-  cambio:    { dir: [-1, 0.35, 0.3],     dist: 4.6, alvo: [-0.3, 0.75, 0.1],  lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26 },
+  cambio:    { dir: [-1, 0.35, 0.3],     dist: 4.6, alvo: [-0.3, 0.75, 0.1],  lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
+  // Entrada pela porta (27/12, pedido do Edinardo: nada de entrar pela parte
+  // de cima do carro): a porta do passageiro abre, a câmera desce para a
+  // altura do banco e entra pelo vão, como no "Ao volante" (espelhado). Na
+  // saída, depois do conta-giros, ela volta pelo mesmo vão (marco repetido).
+  // Só a porta do passageiro abre durante todo o câmbio.
+  cambio_porta:  { dir: [-1.55, 0.5, -1.45], dist: 2.18, alvo: [-0.75, 0.75, 0.15], lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.24, cel: 1.45, fov: 34, fovCel: 48 },
+  cambio_entrar: { dir: [-0.75, 0.15, -0.55], dist: 0.94, alvo: [-0.3, 0.8, 0.35],   lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 58, fovCel: 72 },
   // Alavanca de marcha em cena (27/12, alavanca.js): de fora, a câmera entra
   // pela porta do passageiro e chega baixa, de lado, na alavanca; enquanto a
   // rolagem engata as marchas, ela sobe para trás da manopla, de onde se vê o
   // desenho R, N, D e M no topo.
-  cambio_alavanca: { dir: [-0.22, 0.06, -0.13], dist: 0.34,  alvo: [0.005, 0.612, 0.25], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.6 },
-  cambio_fim:      { dir: [-0.12, 0.13, -0.21], dist: 0.37,  alvo: [0.035, 0.625, 0.235], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.8 },
+  cambio_alavanca: { dir: [-0.22, 0.06, -0.13], dist: 0.34,  alvo: [0.005, 0.612, 0.25], lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.6 },
+  cambio_fim:      { dir: [-0.12, 0.13, -0.21], dist: 0.37,  alvo: [0.035, 0.625, 0.235], lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.8 },
   // Conta-giros em cena (27/12, cambio.js; voltou a pedido do Edinardo depois
   // da alavanca): a câmera sai da alavanca e chega por trás do volante, entre
   // o conta-giros e a borboleta do "+". Do volante ao fim, a rolagem sobe as
   // marchas de 1 a 7; a câmera vai chegando mais perto enquanto isso.
-  cambio_volante: { dir: [-0.35, 0.135, -0.36], dist: 0.52,  alvo: [0.3, 0.765, 0.36],  lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 42, fovCel: 62, foco: 0.5 },
-  cambio_marchas: { dir: [-0.11, 0.085, -0.36], dist: 0.386, alvo: [0.31, 0.775, 0.42], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 40, fovCel: 58, foco: 0.8 },
-  cambio_giros:   { dir: [-0.09, 0.09, -0.3],   dist: 0.326, alvo: [0.315, 0.755, 0.43], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.2,  cel: 1, fov: 36, fovCel: 62, foco: 1 },
+  cambio_volante: { dir: [-0.35, 0.135, -0.36], dist: 0.52,  alvo: [0.3, 0.765, 0.36],  lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 42, fovCel: 62, foco: 0.5 },
+  cambio_marchas: { dir: [-0.11, 0.085, -0.36], dist: 0.386, alvo: [0.31, 0.775, 0.42], lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 40, fovCel: 58, foco: 0.8 },
+  cambio_giros:   { dir: [-0.09, 0.09, -0.3],   dist: 0.326, alvo: [0.315, 0.755, 0.43], lado: -1, portas: 0, carona: 1, capo: 0, local: 1, subir: 0.2,  cel: 1, fov: 36, fovCel: 62, foco: 1 },
   suspensao: { dir: [-0.55, 0.1, 0.83],  dist: 3.8, alvo: [-0.8, 0.38, 1.2],  lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   freios:    { dir: [-0.97, 0.12, -0.2], dist: 3.6, alvo: [-0.8, 0.36, -1.25], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   // Freio em cena (27/12, freada.js): a câmera vai para a frente da roda
@@ -597,6 +607,7 @@ function iniciar() {
     const weissach = !!raiz.getObjectByName("Modelo_Weissach");
     if (!weissach) cobrirEscudo();
     cockpit = detalharCockpit(raiz, { celular });
+    escurecerForroDoPainel();
     alavanca = prepararAlavanca(raiz);
     cambio = prepararCambio(raiz);
     freada = prepararFreada(raiz);
@@ -671,6 +682,19 @@ function iniciar() {
   // ...e depois o conta-giros: marchas de 1 a 7 com a borboleta (cambio.js)
   let cambio = null;
   let pesoMarchas = 0, marchasPedido = 0, marchasAtual = 0;
+  // Forro de baixo do painel: o modelo só tem a face que olha para o chão. Quem
+  // entra pela porta do passageiro vê o avesso dela, e a luz da garagem o deixava
+  // branco. O avesso fica quase preto, como o vão que ele é.
+  function escurecerForroDoPainel() {
+    const forro = raiz.getObjectByName("INT_LEATHER_BLACK_1002_102_m") || raiz.getObjectByName("INT_LEATHER_BLACK_1.002_102_m");
+    if (!forro) return;
+    const escuro = forro.material.clone();
+    escuro.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight *= 0.04;\n#include <opaque_fragment>");
+    };
+    escuro.customProgramCacheKey = () => "forro-do-painel";
+    forro.material = escuro;
+  }
   // Freio do "Peça por peça": roda que para e disco que esquenta (freada.js)
   let freada = null;
   let pesoFreio = 0, freioPedido = 0, freioAtual = 0;
