@@ -18,6 +18,7 @@ import { prepararCores, comporFoto } from "./configurador.js";
 import { criarVento } from "./vento.js";
 import { detalharCockpit } from "./cockpit.js";
 import { prepararAlavanca } from "./alavanca.js";
+import { prepararFreada } from "./freada.js";
 import { furarDiscos } from "./freios.js";
 import { prepararAsa } from "./asa.js";
 import { porBrasao, brasaoNoVolante } from "./brasao.js";
@@ -111,6 +112,9 @@ LUZES.monte_pintura = LUZES.monte_rodas = LUZES.monte_pincas = LUZES.monte_weiss
 LUZES.cockpit_entrar = LUZES.cockpit_giros = LUZES.cockpit_pneus = LUZES.cockpit_oleo = LUZES.cockpit_volante = LUZES.cockpit;
 // câmbio: dentro do carro, na alavanca, com a mesma luz do "Ao volante"
 LUZES.cambio_alavanca = LUZES.cambio_meio = LUZES.cambio_fim = LUZES.cockpit;
+// freio: chegando perto, a mesma luz; no fim, a garagem escurece para o disco quente aparecer
+LUZES.freios_perto = LUZES.freios;
+LUZES.freios_fim = { chave: [-0.8, 0.6, -0.4], forca: 1.3, cor: 0xffe6cc, contra: 0.7, estudio: 1.4, expo: 0.85, leds: 1.0 };
 
 const CENAS = {
   topo:      { dir: [-0.66, 0.18, 0.73], dist: 10, alvo: [0, 1.05, 0],    lado: 0,  portas: 0, capo: 0 },
@@ -156,6 +160,11 @@ const CENAS = {
   cambio_fim:      { dir: [-0.12, 0.13, -0.21], dist: 0.37,  alvo: [0.035, 0.625, 0.235], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.8 },
   suspensao: { dir: [-0.55, 0.1, 0.83],  dist: 3.8, alvo: [-0.8, 0.38, 1.2],  lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   freios:    { dir: [-0.97, 0.12, -0.2], dist: 3.6, alvo: [-0.8, 0.36, -1.25], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
+  // Freio em cena (27/12, freada.js): a câmera vai para a frente da roda
+  // traseira direita, baixa, olhando a pinça entre os raios; do primeiro ao
+  // último marco, a rolagem freia a roda até parar e o disco esquenta.
+  freios_perto: { dir: [-0.93, 0.1, 0.36], dist: 1.7, alvo: [-0.82, 0.34, -1.17], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26, cel: 1.6 },
+  freios_fim:   { dir: [-0.95, 0.04, 0.3], dist: 1.1, alvo: [-0.84, 0.33, -1.14], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26, cel: 1.6 },
   aero:      { dir: [-0.6, 0.42, -0.68], dist: 11, alvo: [0, 0.65, -0.3],     lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   assist:    { dir: [-0.38, 0.92, 0.03], dist: 12.5, alvo: [0, 0.3, 0],        lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   // Monte o seu: o carro gira devagar; ao escolher uma cor, ele para e a
@@ -438,6 +447,8 @@ function iniciar() {
   let trilhoPedido = 0, trilho = null;
   const cambioDe = secoes.findIndex((s) => s.dataset.cena === "cambio_alavanca");
   const cambioAte = secoes.findIndex((s) => s.dataset.cena === "cambio_fim");
+  const freioDe = secoes.findIndex((s) => s.dataset.cena === "freios");
+  const freioAte = secoes.findIndex((s) => s.dataset.cena === "freios_fim");
   function lerRolagem() {
     const meio = altura / 2;
     const centros = secoes.map((s) => {
@@ -457,6 +468,11 @@ function iniciar() {
     if (cambioDe >= 0 && cambioAte > cambioDe) {
       cambioPedido = Math.min(1, Math.max(0, (meio - centros[cambioDe]) / (centros[cambioAte] - centros[cambioDe])));
       if (calmo.matches) cambioAtual = cambioPedido;
+    }
+    // freio: do marco "freios" ao "freios_fim", a rolagem é o pedal
+    if (freioDe >= 0 && freioAte > freioDe) {
+      freioPedido = Math.min(1, Math.max(0, (meio - centros[freioDe]) / (centros[freioAte] - centros[freioDe])));
+      if (calmo.matches) freioAtual = freioPedido;
     }
     if (trilho === null || calmo.matches || Math.abs(trilhoPedido - trilho) > 2.5) trilho = trilhoPedido;
     aplicarParadas(trilho);
@@ -490,6 +506,9 @@ function iniciar() {
     // o "Ao volante" tem várias paradas (cockpit_porta, cockpit_giros...)
     const noCarro = (s) => s.dataset.cena.startsWith("cockpit");
     pesoCockpit = sa === sb ? +noCarro(sa) : (noCarro(sa) ? 1 - t : 0) + (noCarro(sb) ? t : 0);
+    // o freio do "Peça por peça" também (freios, freios_perto, freios_fim)
+    const noFreio = (s) => s.dataset.cena.startsWith("freios");
+    pesoFreio = sa === sb ? +noFreio(sa) : (noFreio(sa) ? 1 - t : 0) + (noFreio(sb) ? t : 0);
     const a = CENAS[nomeA];
     const b = CENAS[nomeB];
     const mix = (x, y) => x + (y - x) * t;
@@ -558,6 +577,7 @@ function iniciar() {
     if (!weissach) cobrirEscudo();
     cockpit = detalharCockpit(raiz, { celular });
     alavanca = prepararAlavanca(raiz);
+    freada = prepararFreada(raiz);
     furarDiscos(raiz, { celular, renderer });
     asa = prepararAsa(raiz);
     if (!weissach) porBrasao(raiz, { renderer }); // brasão na ponta do capô (preso ao pivô do capô)
@@ -626,6 +646,9 @@ function iniciar() {
   // Câmbio do "Peça por peça": a alavanca engata as marchas com a rolagem (alavanca.js)
   let alavanca = null;
   let cambioPedido = 0, cambioAtual = 0;
+  // Freio do "Peça por peça": roda que para e disco que esquenta (freada.js)
+  let freada = null;
+  let pesoFreio = 0, freioPedido = 0, freioAtual = 0;
   let pesoTopo = 1;
   // Asa traseira: a aba abre e fecha pelo botão da seção "pista"; ao sair da
   // seção, ela fecha e o botão volta a "Abrir asa"
@@ -839,6 +862,15 @@ function iniciar() {
         mexendo = true;
       }
       alavanca.animar(cambioAtual);
+    }
+    // freio: a roda segue a rolagem, também um pouco suavizada
+    if (freada) {
+      if (freioAtual !== freioPedido) {
+        freioAtual += (freioPedido - freioAtual) * (1 - Math.exp(-dt * 7));
+        if (Math.abs(freioPedido - freioAtual) < 1e-4) freioAtual = freioPedido;
+        mexendo = true;
+      }
+      if (freada.animar(dt, freioAtual, pesoFreio, calmo.matches)) mexendo = true;
     }
     if (asaPedida && pesoPista < 0.02) {
       asaPedida = 0;
