@@ -18,6 +18,7 @@ import { prepararCores, comporFoto } from "./configurador.js";
 import { criarVento } from "./vento.js";
 import { detalharCockpit } from "./cockpit.js";
 import { prepararAlavanca } from "./alavanca.js";
+import { prepararCambio } from "./cambio.js";
 import { prepararFreada } from "./freada.js";
 import { furarDiscos } from "./freios.js";
 import { prepararAsa } from "./asa.js";
@@ -112,6 +113,8 @@ LUZES.monte_pintura = LUZES.monte_rodas = LUZES.monte_pincas = LUZES.monte_weiss
 LUZES.cockpit_entrar = LUZES.cockpit_giros = LUZES.cockpit_pneus = LUZES.cockpit_oleo = LUZES.cockpit_volante = LUZES.cockpit;
 // câmbio: dentro do carro, na alavanca, com a mesma luz do "Ao volante"
 LUZES.cambio_alavanca = LUZES.cambio_meio = LUZES.cambio_fim = LUZES.cockpit;
+// conta-giros do câmbio: também dentro do carro
+LUZES.cambio_volante = LUZES.cambio_marchas = LUZES.cambio_giros = LUZES.cockpit;
 // freio: chegando perto, a mesma luz; no fim, a garagem escurece para o disco quente aparecer
 LUZES.freios_perto = LUZES.freios;
 LUZES.freios_fim = { chave: [-0.8, 0.6, -0.4], forca: 1.3, cor: 0xffe6cc, contra: 0.7, estudio: 1.4, expo: 0.85, leds: 1.0 };
@@ -158,6 +161,13 @@ const CENAS = {
   // desenho R, N, D e M no topo.
   cambio_alavanca: { dir: [-0.22, 0.06, -0.13], dist: 0.34,  alvo: [0.005, 0.612, 0.25], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.6 },
   cambio_fim:      { dir: [-0.12, 0.13, -0.21], dist: 0.37,  alvo: [0.035, 0.625, 0.235], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.24, cel: 1, fov: 34, fovCel: 44, foco: 0.8 },
+  // Conta-giros em cena (27/12, cambio.js; voltou a pedido do Edinardo depois
+  // da alavanca): a câmera sai da alavanca e chega por trás do volante, entre
+  // o conta-giros e a borboleta do "+". Do volante ao fim, a rolagem sobe as
+  // marchas de 1 a 7; a câmera vai chegando mais perto enquanto isso.
+  cambio_volante: { dir: [-0.35, 0.135, -0.36], dist: 0.52,  alvo: [0.3, 0.765, 0.36],  lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 42, fovCel: 62, foco: 0.5 },
+  cambio_marchas: { dir: [-0.11, 0.085, -0.36], dist: 0.386, alvo: [0.31, 0.775, 0.42], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.26, cel: 1, fov: 40, fovCel: 58, foco: 0.8 },
+  cambio_giros:   { dir: [-0.09, 0.09, -0.3],   dist: 0.326, alvo: [0.315, 0.755, 0.43], lado: -1, portas: 1, capo: 0, local: 1, subir: 0.2,  cel: 1, fov: 36, fovCel: 62, foco: 1 },
   suspensao: { dir: [-0.55, 0.1, 0.83],  dist: 3.8, alvo: [-0.8, 0.38, 1.2],  lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   freios:    { dir: [-0.97, 0.12, -0.2], dist: 3.6, alvo: [-0.8, 0.36, -1.25], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   // Freio em cena (27/12, freada.js): a câmera vai para a frente da roda
@@ -447,6 +457,8 @@ function iniciar() {
   let trilhoPedido = 0, trilho = null;
   const cambioDe = secoes.findIndex((s) => s.dataset.cena === "cambio_alavanca");
   const cambioAte = secoes.findIndex((s) => s.dataset.cena === "cambio_fim");
+  const marchasDe = secoes.findIndex((s) => s.dataset.cena === "cambio_volante");
+  const marchasAte = secoes.findIndex((s) => s.dataset.cena === "cambio_giros");
   const freioDe = secoes.findIndex((s) => s.dataset.cena === "freios");
   const freioAte = secoes.findIndex((s) => s.dataset.cena === "freios_fim");
   function lerRolagem() {
@@ -468,6 +480,12 @@ function iniciar() {
     if (cambioDe >= 0 && cambioAte > cambioDe) {
       cambioPedido = Math.min(1, Math.max(0, (meio - centros[cambioDe]) / (centros[cambioAte] - centros[cambioDe])));
       if (calmo.matches) cambioAtual = cambioPedido;
+    }
+    // conta-giros: do marco "cambio_volante" ao "cambio_giros", a rolagem
+    // sobe as marchas de 1 a 7 (em linha reta, sem parar no marco do meio)
+    if (marchasDe >= 0 && marchasAte > marchasDe) {
+      marchasPedido = Math.min(1, Math.max(0, (meio - centros[marchasDe]) / (centros[marchasAte] - centros[marchasDe])));
+      if (calmo.matches) marchasAtual = marchasPedido;
     }
     // freio: do marco "freios" ao "freios_fim", a rolagem é o pedal
     if (freioDe >= 0 && freioAte > freioDe) {
@@ -506,6 +524,9 @@ function iniciar() {
     // o "Ao volante" tem várias paradas (cockpit_porta, cockpit_giros...)
     const noCarro = (s) => s.dataset.cena.startsWith("cockpit");
     pesoCockpit = sa === sb ? +noCarro(sa) : (noCarro(sa) ? 1 - t : 0) + (noCarro(sb) ? t : 0);
+    // a cena do conta-giros também (cambio_volante, cambio_marchas, cambio_giros)
+    const noGiro = (s) => ["cambio_volante", "cambio_marchas", "cambio_giros"].includes(s.dataset.cena);
+    pesoMarchas = sa === sb ? +noGiro(sa) : (noGiro(sa) ? 1 - t : 0) + (noGiro(sb) ? t : 0);
     // o freio do "Peça por peça" também (freios, freios_perto, freios_fim)
     const noFreio = (s) => s.dataset.cena.startsWith("freios");
     pesoFreio = sa === sb ? +noFreio(sa) : (noFreio(sa) ? 1 - t : 0) + (noFreio(sb) ? t : 0);
@@ -577,6 +598,7 @@ function iniciar() {
     if (!weissach) cobrirEscudo();
     cockpit = detalharCockpit(raiz, { celular });
     alavanca = prepararAlavanca(raiz);
+    cambio = prepararCambio(raiz);
     freada = prepararFreada(raiz);
     furarDiscos(raiz, { celular, renderer });
     asa = prepararAsa(raiz);
@@ -646,6 +668,9 @@ function iniciar() {
   // Câmbio do "Peça por peça": a alavanca engata as marchas com a rolagem (alavanca.js)
   let alavanca = null;
   let cambioPedido = 0, cambioAtual = 0;
+  // ...e depois o conta-giros: marchas de 1 a 7 com a borboleta (cambio.js)
+  let cambio = null;
+  let pesoMarchas = 0, marchasPedido = 0, marchasAtual = 0;
   // Freio do "Peça por peça": roda que para e disco que esquenta (freada.js)
   let freada = null;
   let pesoFreio = 0, freioPedido = 0, freioAtual = 0;
@@ -853,7 +878,20 @@ function iniciar() {
         h.risco.material.opacity = 0.7 * t * mFarol * escuro;
       }
     }
-    if (cockpit && cockpit.animar(dt, giroMotor, pesoCockpit > 0.05)) mexendo = true;
+    // conta-giros do câmbio: a rolagem anda e as marchas vão atrás, um pouco
+    // suavizadas; o ponteiro do painel segue a cena enquanto ela está na tela
+    let giroPonteiro = giroMotor;
+    if (cambio) {
+      if (marchasAtual !== marchasPedido) {
+        marchasAtual += (marchasPedido - marchasAtual) * (1 - Math.exp(-dt * 7));
+        if (Math.abs(marchasPedido - marchasAtual) < 1e-4) marchasAtual = marchasPedido;
+        mexendo = true;
+      }
+      const c = cambio.animar(dt, marchasAtual, pesoMarchas, calmo.matches);
+      if (c.mexendo) mexendo = true;
+      if (pesoMarchas > 0.02) giroPonteiro = giroMotor + (c.giro - giroMotor) * Math.min(1, pesoMarchas);
+    }
+    if (cockpit && cockpit.animar(dt, giroPonteiro, pesoCockpit > 0.05 || pesoMarchas > 0.05)) mexendo = true;
     // alavanca: a rolagem anda e a alavanca vai atrás, um pouco suavizada
     if (alavanca) {
       if (cambioAtual !== cambioPedido) {
