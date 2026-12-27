@@ -300,12 +300,17 @@
           <div class="pecas__progresso" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
         </div>
       </div>
+      <!-- data-passo: qual texto da lista cada marco mostra (o câmbio tem
+           quatro marcos: a câmera chega na alavanca e as marchas engatam) -->
       <div class="pecas__marcos" aria-hidden="true">
-        <div data-cena="cambio"></div>
-        <div data-cena="suspensao"></div>
-        <div data-cena="freios"></div>
-        <div data-cena="aero"></div>
-        <div data-cena="assist"></div>
+        <div data-cena="cambio" data-passo="0"></div>
+        <div data-cena="cambio_alavanca" data-passo="0"></div>
+        <div data-cena="cambio_meio" data-passo="0"></div>
+        <div data-cena="cambio_fim" data-passo="0"></div>
+        <div data-cena="suspensao" data-passo="1"></div>
+        <div data-cena="freios" data-passo="2"></div>
+        <div data-cena="aero" data-passo="3"></div>
+        <div data-cena="assist" data-passo="4"></div>
       </div>
     </section>
 
