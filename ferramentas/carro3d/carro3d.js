@@ -119,9 +119,8 @@ LUZES.cambio_porta = { ...LUZES.cockpit_porta, chave: [-0.8, 0.9, -0.25] };
 LUZES.cambio_entrar = LUZES.cockpit;
 // conta-giros do câmbio: também dentro do carro
 LUZES.cambio_volante = LUZES.cambio_marchas = LUZES.cambio_giros = LUZES.cockpit;
-// freio: chegando perto, a mesma luz; no fim, a garagem escurece para o disco quente aparecer
-LUZES.freios_perto = LUZES.freios;
-LUZES.freios_fim = { chave: [-0.8, 0.6, -0.4], forca: 1.3, cor: 0xffe6cc, contra: 0.7, estudio: 1.4, expo: 0.85, leds: 1.0 };
+// freio: a mesma luz nas três paradas
+LUZES.freios_perto = LUZES.freios_fim = LUZES.freios;
 
 const CENAS = {
   topo:      { dir: [-0.66, 0.18, 0.73], dist: 10, alvo: [0, 1.05, 0],    lado: 0,  portas: 0, capo: 0 },
@@ -183,7 +182,7 @@ const CENAS = {
   freios:    { dir: [-0.97, 0.12, -0.2], dist: 3.6, alvo: [-0.8, 0.36, -1.25], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
   // Freio em cena (27/12, freada.js): a câmera vai para a frente da roda
   // traseira direita, baixa, olhando a pinça entre os raios; do primeiro ao
-  // último marco, a rolagem freia a roda até parar e o disco esquenta.
+  // último marco, a rolagem freia a roda até parar.
   freios_perto: { dir: [-0.93, 0.1, 0.36], dist: 1.7, alvo: [-0.82, 0.34, -1.17], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26, cel: 1.6 },
   freios_fim:   { dir: [-0.95, 0.04, 0.3], dist: 1.1, alvo: [-0.84, 0.33, -1.14], lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26, cel: 1.6 },
   aero:      { dir: [-0.6, 0.42, -0.68], dist: 11, alvo: [0, 0.65, -0.3],     lado: -1, portas: 0, capo: 0, local: 1, subir: 0.26 },
@@ -514,9 +513,6 @@ function iniciar() {
     // a cena do conta-giros também (cambio_volante, cambio_marchas, cambio_giros)
     const noGiro = (s) => ["cambio_volante", "cambio_marchas", "cambio_giros"].includes(s.dataset.cena);
     pesoMarchas = sa === sb ? +noGiro(sa) : (noGiro(sa) ? 1 - t : 0) + (noGiro(sb) ? t : 0);
-    // o freio do "Peça por peça" também (freios, freios_perto, freios_fim)
-    const noFreio = (s) => s.dataset.cena.startsWith("freios");
-    pesoFreio = sa === sb ? +noFreio(sa) : (noFreio(sa) ? 1 - t : 0) + (noFreio(sb) ? t : 0);
     const a = CENAS[nomeA];
     const b = CENAS[nomeB];
     const mix = (x, y) => x + (y - x) * t;
@@ -666,9 +662,9 @@ function iniciar() {
     escuro.customProgramCacheKey = () => "forro-do-painel";
     forro.material = escuro;
   }
-  // Freio do "Peça por peça": roda que para e disco que esquenta (freada.js)
+  // Freio do "Peça por peça": roda que gira e para (freada.js)
   let freada = null;
-  let pesoFreio = 0, freioPedido = 0, freioAtual = 0;
+  let freioPedido = 0, freioAtual = 0;
   let pesoTopo = 1;
   // Asa traseira: a aba abre e fecha pelo botão da seção "pista"; ao sair da
   // seção, ela fecha e o botão volta a "Abrir asa"
@@ -902,7 +898,7 @@ function iniciar() {
         if (Math.abs(freioPedido - freioAtual) < 1e-4) freioAtual = freioPedido;
         mexendo = true;
       }
-      if (freada.animar(dt, freioAtual, pesoFreio, calmo.matches)) mexendo = true;
+      freada.animar(freioAtual);
     }
     if (asaPedida && pesoPista < 0.02) {
       asaPedida = 0;
