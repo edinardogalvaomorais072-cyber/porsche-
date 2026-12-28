@@ -6,7 +6,7 @@
 // dele em 21/12: "coloque o carro nesse ambiente", sem tirar o piso de placas.
 import {
   Scene, Group, Mesh, SphereGeometry, PlaneGeometry, CylinderGeometry,
-  MeshBasicMaterial, MeshStandardMaterial, BackSide, DoubleSide, Color, CanvasTexture,
+  MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, BackSide, DoubleSide, Color, CanvasTexture,
   SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending, Plane, WebGLRenderer, ACESFilmicToneMapping,
   Vector2,
 } from "three";
@@ -23,7 +23,7 @@ const RAIO_HEX = 0.55;          // raio de cada hexágono da luminária
 const CLARA = 0x4a514f;
 const ESCURA = 0x262c30;
 const VERMELHA = 0xc81a14;
-const FORA = 0x18191c;
+const FORA = 0x202226;
 // O piso recebe só parte do reflexo do ambiente: a luz principal da cena manda
 // nele, e as cores não ficam lavadas pela luminária
 const AMBIENTE_PISO = 0.15;
@@ -165,7 +165,8 @@ export function criarGaragem({ renderer, ambiente, celular, reflexo }) {
   grupo.add(piso.malha);
 
   // acabamento preto em volta do tapete
-  const acabamento = new MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.7, envMap: ambiente, envMapIntensity: AMBIENTE_PISO });
+  // (pouco brilho, senão a contraluz desenha uma linha clara em volta do tapete)
+  const acabamento = new MeshPhysicalMaterial({ color: 0x0e0f10, roughness: 0.7, specularIntensity: 0.2, envMap: ambiente, envMapIntensity: AMBIENTE_PISO });
   const W = (NX * PLACA) / 2, L = (NZ * PLACA) / 2, E = 0.09;
   for (const [w, l, x, z] of [[E, L * 2 + 2 * E, W + E / 2, 0], [E, L * 2 + 2 * E, -W - E / 2, 0], [W * 2, E, 0, L + E / 2], [W * 2, E, 0, -L - E / 2]]) {
     const m = new Mesh(new PlaneGeometry(w, l), acabamento);
