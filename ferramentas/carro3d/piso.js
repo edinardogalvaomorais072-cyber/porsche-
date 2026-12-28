@@ -330,11 +330,14 @@ export function criarPiso({ renderer, ambiente, celular, placas, lado, larg, com
           vec2 fora = abs(uvOc - 0.5);
           livre = mix(livre, 1.0, smoothstep(0.42, 0.5, max(fora.x, fora.y)));
           float vaos = ambientOcclusion;
-          reflectedLight.directDiffuse *= 3.4 * mix(1.0, livre, 0.75) * mix(1.0, vaos, 0.6); // a luz principal manda: a sombra dela marca o piso
-          reflectedLight.indirectDiffuse *= livre;
+          // a luz se concentra na vaga e cai para as bordas do tapete: o carro
+          // fica sempre no ponto mais claro, também com a tela em pé
           vec2 q = vPiso / vec2(3.0, 3.8);
-          float teto = uTeto * livre * vaos / pow(1.0 + dot(q, q), 1.5);
-          reflectedLight.directDiffuse += teto * diffuseColor.rgb;
+          float vaga = 1.0 / (1.0 + dot(q, q));
+          // a luz principal manda: a sombra dela marca o piso
+          reflectedLight.directDiffuse *= 4.4 * vaga * mix(1.0, livre, 0.75) * mix(1.0, vaos, 0.6);
+          reflectedLight.indirectDiffuse *= livre;
+          reflectedLight.directDiffuse += uTeto * livre * vaos * vaga * sqrt(vaga) * diffuseColor.rgb;
 
           // reflexos: o olhar bate no piso e sobe, desviado pelo relevo
           vec3 V = normalize(cameraPosition - vPisoMundo);
@@ -380,8 +383,8 @@ export function criarPiso({ renderer, ambiente, celular, placas, lado, larg, com
           }
 
           float atras = 1.0 - carro.a * min(uCarro, 1.0); // o carro tapa o que está atrás dele no reflexo
-          reflectedLight.directSpecular *= 0.17 * atras * livre;
-          reflectedLight.indirectSpecular = (reflectedLight.indirectSpecular * livre + lum * uLum * F * vaos) * atras
+          reflectedLight.directSpecular *= 0.2 * pow(vaga, 1.4) * atras * livre;
+          reflectedLight.indirectSpecular = (reflectedLight.indirectSpecular * livre + lum * uLum * vaga * F * vaos) * atras
             + carro.rgb * uCarro * (F + verniz) * mix(1.0, vaos, 0.5);
         }`);
   };
