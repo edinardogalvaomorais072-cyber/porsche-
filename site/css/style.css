@@ -272,7 +272,11 @@ a { color: inherit; }
 }
 /* o fundo é o vidro fosco dos botões (ver .botao); aqui só a entrada e saída */
 .peca-acao { transition: opacity .15s ease, background-color .15s, border-color .15s; }
-.peca-acao.visivel { opacity: 1; pointer-events: auto; }
+.peca-acao.visivel { opacity: 1; pointer-events: auto; animation: subir .7s cubic-bezier(.16, 1, .3, 1); }
+/* Subir e aparecer (28/12, pedido do Edinardo, da vitrine do canal Não Codei):
+   o botão vem 26px de baixo. Usa translate, e não transform, porque o transform
+   é do carro3d.js, que prende o botão na peça a cada quadro. */
+@keyframes subir { from { opacity: 0; translate: 0 26px; } }
 .peca-acao:focus-visible { outline: 2px solid var(--giz); outline-offset: 3px; }
 /* girar arrastando: a mão aberta em cima do carro, fechada ao arrastar.
    No toque, arrastar para os lados gira; para cima e para baixo rola a página. */

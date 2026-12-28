@@ -1124,7 +1124,14 @@ function iniciar() {
   }
   function mostrarAcao(p) {
     clearTimeout(sumir);
-    if (pecaMostrada !== p) { pecaMostrada = p; atualizarAcao(); posicionarAcao(); }
+    if (pecaMostrada !== p) {
+      pecaMostrada = p;
+      atualizarAcao();
+      posicionarAcao();
+      // direto de uma peça para outra: tira a classe para o botão subir de novo
+      acao.classList.remove("visivel");
+      void acao.offsetWidth;
+    }
     acao.classList.add("visivel");
   }
   function esconderAcao(depois = 0) {
