@@ -5,12 +5,13 @@
 // Em volta da vaga fica um galpão de verdade (modelo 3D, ver GALPAO), pedido
 // dele em 21/12: "coloque o carro nesse ambiente", sem tirar o piso de placas.
 import {
-  Scene, Group, Mesh, InstancedMesh, SphereGeometry, PlaneGeometry, CylinderGeometry,
-  MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, BackSide, DoubleSide, Color, CanvasTexture,
+  Scene, Group, Mesh, SphereGeometry, PlaneGeometry, CylinderGeometry,
+  MeshBasicMaterial, MeshStandardMaterial, BackSide, DoubleSide, Color, CanvasTexture,
   SRGBColorSpace, Object3D, Vector3, Quaternion, AdditiveBlending, Plane, WebGLRenderer, ACESFilmicToneMapping,
   Vector2,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { criarPiso } from "./piso.js";
 
 const PLACA = 0.4;              // placa modular de 40 cm
 export const ALTURA_LUZ = 3.3;  // luminária, em metros acima do piso
@@ -21,8 +22,8 @@ const RAIO_HEX = 0.55;          // raio de cada hexágono da luminária
 // placas #3D4341 e #292F33, faixa #D22A28, área de fora quase preta.
 const CLARA = 0x4a514f;
 const ESCURA = 0x262c30;
-const VERMELHA = 0xe0201a;
-const FORA = 0x0e0e10;
+const VERMELHA = 0xc81a14;
+const FORA = 0x18191c;
 // O piso recebe só parte do reflexo do ambiente: a luz principal da cena manda
 // nele, e as cores não ficam lavadas pela luminária
 const AMBIENTE_PISO = 0.15;
@@ -129,55 +130,6 @@ export function montarGaragem() {
   return cena;
 }
 
-// Textura de uma placa: barras com frisos e vãos escuros entre elas, e a emenda
-// em volta. Uma cópia em relevo (mapa de normais) faz a luz correr pelas barras.
-function texturasPlaca(renderer) {
-  const n = 256, borda = 9, frisos = 13;
-  const cor = document.createElement("canvas");
-  const rel = document.createElement("canvas");
-  cor.width = cor.height = rel.width = rel.height = n;
-  const c = cor.getContext("2d"), r = rel.getContext("2d");
-  const dc = c.createImageData(n, n), dr = r.createImageData(n, n);
-  const passo = (n - 2 * borda) / frisos;
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      let v = 205, ny = 0, nx = 0;
-      const dentro = x >= borda && x < n - borda && y >= borda && y < n - borda;
-      if (!dentro) {
-        // aba da placa: um pouco mais escura, caindo para a emenda
-        const dist = Math.min(x, y, n - 1 - x, n - 1 - y);
-        v = dist < 2 ? 40 : 150;
-        if (dist >= 2) { nx = x < borda ? -0.35 : x >= n - borda ? 0.35 : 0; ny = y < borda ? -0.35 : y >= n - borda ? 0.35 : 0; }
-      } else {
-        const t = ((y - borda) % passo) / passo;   // 0 a 1 dentro de cada friso
-        if (t > 0.64) { v = 28; }                  // vão entre as barras
-        else {
-          const u = t / 0.64;                      // perfil arredondado da barra
-          v = 170 + 60 * Math.sin(u * Math.PI);
-          ny = (0.5 - u) * 1.1;
-        }
-      }
-      const i = (y * n + x) * 4;
-      dc.data[i] = dc.data[i + 1] = dc.data[i + 2] = v;
-      dc.data[i + 3] = 255;
-      const len = Math.hypot(nx, ny, 1);
-      dr.data[i] = ((nx / len) * 0.5 + 0.5) * 255;
-      dr.data[i + 1] = ((-ny / len) * 0.5 + 0.5) * 255;
-      dr.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
-      dr.data[i + 3] = 255;
-    }
-  }
-  c.putImageData(dc, 0, 0);
-  r.putImageData(dr, 0, 0);
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const mapa = new CanvasTexture(cor);
-  mapa.colorSpace = SRGBColorSpace;
-  mapa.anisotropy = aniso;
-  const normais = new CanvasTexture(rel);
-  normais.anisotropy = aniso;
-  return { mapa, normais };
-}
-
 // Some aos poucos nas bordas: o concreto em volta do tapete se perde no escuro
 function sumirNaBorda() {
   const c = document.createElement("canvas");
@@ -194,32 +146,23 @@ function sumirNaBorda() {
 
 // Piso e luminária que aparecem na tela. Tudo fica num grupo que gira junto com
 // o carro, como um carro parado na vaga com a câmera dando a volta.
-export function criarGaragem({ renderer, ambiente }) {
+export function criarGaragem({ renderer, ambiente, celular, reflexo }) {
   const grupo = new Group();
-  const { mapa, normais } = texturasPlaca(renderer);
-  // plástico fosco: pouco brilho especular, senão a contraluz vira um véu claro no piso
-  const material = new MeshPhysicalMaterial({
-    map: mapa, normalMap: normais, roughness: 0.8, metalness: 0, specularIntensity: 0.35,
-    envMap: ambiente, envMapIntensity: AMBIENTE_PISO,
-  });
-  const placas = new InstancedMesh(new PlaneGeometry(PLACA, PLACA), material, NX * NZ);
-  const o = new Object3D(), cor = new Color();
-  let i = 0;
+  const lista = [];
   for (let a = 0; a < NX; a++) {
     for (let b = 0; b < NZ; b++) {
       const x = (a - NX / 2 + 0.5) * PLACA, z = (b - NZ / 2 + 0.5) * PLACA;
-      o.position.set(x, 0, z);
-      // placas vizinhas com os frisos virados 90°, como no piso de verdade
-      o.rotation.set(-Math.PI / 2, 0, ((a + b) % 2) * (Math.PI / 2));
-      o.updateMatrix();
-      placas.setMatrixAt(i, o.matrix);
       const miolo = Math.abs(x) < MIOLO.x && Math.abs(z) < MIOLO.z;
       const moldura = Math.abs(x) < MOLDURA.x && Math.abs(z) < MOLDURA.z;
-      placas.setColorAt(i, cor.set(miolo ? ((a + b) % 2 ? CLARA : ESCURA) : moldura ? VERMELHA : FORA));
-      i++;
+      const virada = (a + b) % 2 === 1;
+      lista.push({ x, z, virada, cor: miolo ? (virada ? CLARA : ESCURA) : moldura ? VERMELHA : FORA });
     }
   }
-  grupo.add(placas);
+  const piso = criarPiso({
+    renderer, ambiente, celular, reflexo, placas: lista, lado: PLACA, larg: NX * PLACA, comp: NZ * PLACA,
+    ambienteForca: AMBIENTE_PISO, luminaria: { arestas: arestas(), altura: ALTURA_LUZ },
+  });
+  grupo.add(piso.malha);
 
   // acabamento preto em volta do tapete
   const acabamento = new MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.7, envMap: ambiente, envMapIntensity: AMBIENTE_PISO });
@@ -351,9 +294,9 @@ export function criarGaragem({ renderer, ambiente }) {
   // taparia o carro, e quase na altura dela vira um risco no alto da tela.
   // Acende junto com a luz da cena na abertura, e o piso também.
   // Devolve true enquanto o galpão ainda está acendendo (pede outro quadro).
-  const comAmbiente = [material, acabamento, concreto.material];
-  function animar(olho, piso, ligada, calmo = false) {
-    const alturaCamera = olho.y - piso;
+  const comAmbiente = [piso.malha.material, acabamento, concreto.material];
+  function animar(olho, chao, ligada, calmo = false) {
+    const alturaCamera = olho.y - chao;
     for (const m of comAmbiente) m.envMapIntensity = AMBIENTE_PISO * ligada;
     const f = Math.min(1, Math.max(0, (ALTURA_LUZ - 1.1 - alturaCamera) / 0.6)) * ligada;
     luminaria.visible = f > 0.01;
@@ -371,7 +314,7 @@ export function criarGaragem({ renderer, ambiente }) {
     // o concreto que sumia no escuro dá lugar ao chão do galpão
     concreto.visible = acendeu < 1;
     concreto.material.opacity = 1 - acendeu;
-    poca.centro.value.set(0, piso, 0);
+    poca.centro.value.set(0, chao, 0);
     // plano em pé: some o que está entre a câmera e o carro, a partir de
     // GALPAO.corte metros do centro da vaga
     const h = Math.hypot(olho.x, olho.z) || 1;
@@ -380,7 +323,7 @@ export function criarGaragem({ renderer, ambiente }) {
     // plano deitado: com a câmera acima de 4,5 m o telhado vai sumindo de
     // cima para baixo, até cortar tudo acima de 3,2 m
     const alto = Math.min(1, Math.max(0, (alturaCamera - 4.5) / 2));
-    corteTeto.constant = piso + 30 - (30 - 3.2) * alto * alto * (3 - 2 * alto);
+    corteTeto.constant = chao + 30 - (30 - 3.2) * alto * alto * (3 - 2 * alto);
     return acendeu < 1;
   }
 
@@ -404,5 +347,5 @@ export function criarGaragem({ renderer, ambiente }) {
     for (const m of comAmbiente) { m.envMap = null; m.needsUpdate = true; }
   }
 
-  return { grupo, animar, semAmbiente, carregarGalpao, desenharGalpao, telaGalpao: () => fundo?.domElement };
+  return { grupo, piso, animar, semAmbiente, carregarGalpao, desenharGalpao, telaGalpao: () => fundo?.domElement };
 }
