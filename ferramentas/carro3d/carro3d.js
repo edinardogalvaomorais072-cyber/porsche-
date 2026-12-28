@@ -140,7 +140,8 @@ const CENAS = {
   //    dele (uma de cada vez) e o volante de três quartos. Na saída, a câmera
   //    volta pelo vão.
   // Entre duas paradas, a câmera anda pelo caminho da rolagem (ver "trilho"),
-  // então nunca corta caminho pelo teto ou pelas colunas.
+  // então nunca corta caminho pelo teto ou pelas colunas. Nos saltos (links do
+  // menu), ela não voa: a imagem apaga e volta já no lugar.
   // carona: porta do passageiro (o padrão é igual a "portas")
   // fovCel: lente no celular, onde a imagem é estreita e, dentro do carro, a
   // câmera não tem como recuar; foco: o quanto a vinheta fecha no close
@@ -435,12 +436,20 @@ function iniciar() {
   const engenharia = document.getElementById("engenharia");
   const suave = (t) => t * t * (3 - 2 * t);
   // Trilho: a posição da rolagem vira um número (índice da parada + quanto já
-  // andou até a próxima). A câmera segue esse número com um pouco de atraso, e
-  // as paradas são calculadas a partir dele: assim ela passa por todas as
-  // paradas do caminho, mesmo numa rolagem rápida, em vez de ir em linha reta
-  // até a última (o que a faria atravessar o carro). Num salto grande, como um
-  // link do menu, ela vai direto, como antes.
-  let trilhoPedido = 0, trilho = null;
+  // andou até a próxima). A câmera segue esse número com um pouco de atraso
+  // (dois amortecimentos: "trilho" e, atrás dele, "trilhoCam"), e a câmera sai
+  // sempre do ponto em que o trilhoCam está: ela passa por todas as paradas do
+  // caminho, mesmo numa rolagem rápida, sem cortar as curvas por dentro do carro.
+  // Num salto grande (link do menu, barra de rolagem), voar até lá atravessaria
+  // o carro: a imagem apaga, a câmera troca de lugar no escuro e a imagem volta.
+  let trilhoPedido = 0, trilho = null, trilhoCam = 0;
+  let corte = 0;              // segundos desde que a imagem começou a apagar; 0 = sem corte
+  let rolagemAntes = 0;       // trilhoPedido do quadro anterior, para saber se a página parou
+  const APAGA = 0.25;         // o mesmo tempo da transição de .palco-3d no CSS
+  let opacidadeSecao = 1;     // a seção de engenharia esconde o carro
+  function mostrarPalco() {
+    palco.style.opacity = estudio.style.opacity = String(corte ? 0 : opacidadeSecao);
+  }
   const cambioDe = secoes.findIndex((s) => s.dataset.cena === "cambio_alavanca");
   const cambioAte = secoes.findIndex((s) => s.dataset.cena === "cambio_fim");
   const marchasDe = secoes.findIndex((s) => s.dataset.cena === "cambio_volante");
@@ -478,17 +487,22 @@ function iniciar() {
       freioPedido = Math.min(1, Math.max(0, (meio - centros[freioDe]) / (centros[freioAte] - centros[freioDe])));
       if (calmo.matches) freioAtual = freioPedido;
     }
-    if (trilho === null || calmo.matches || Math.abs(trilhoPedido - trilho) > 2.5) trilho = trilhoPedido;
-    aplicarParadas(trilho);
+    if (trilho === null || calmo.matches) trilho = trilhoCam = rolagemAntes = trilhoPedido;
+    else if (!corte && Math.abs(trilhoPedido - trilho) > 2.5) { corte = 1e-3; mostrarPalco(); }
+    aplicarParadas(trilhoCam);
     // na seção de engenharia o carro some para dar lugar ao motor
     if (engenharia) {
       const r = engenharia.getBoundingClientRect();
       const entra = Math.min(1, Math.max(0, (altura * 0.7 - r.top) / (altura * 0.4)));
       const sai = Math.min(1, Math.max(0, (r.bottom - altura * 0.3) / (altura * 0.4)));
-      palco.style.opacity = estudio.style.opacity = String(1 - Math.min(entra, sai));
+      opacidadeSecao = 1 - Math.min(entra, sai);
+      mostrarPalco();
     }
   }
 
+  // Trechos em que a câmera se afasta no meio do caminho (metros): saindo do
+  // câmbio para a suspensão, ela contorna a porta do passageiro ainda aberta
+  const ARCOS = { "cambio_entrar>suspensao": 0.8 };
   // Calcula a câmera, a luz e os pesos de cada seção num ponto do trilho
   function aplicarParadas(u) {
     const i = Math.min(Math.floor(u), secoes.length - 1);
@@ -518,7 +532,7 @@ function iniciar() {
     const mix = (x, y) => x + (y - x) * t;
     pedido.dir.set(...a.dir).normalize().lerp(new Vector3(...b.dir).normalize(), t).normalize();
     const longe = (c) => c.dist * (estreito ? c.cel ?? 1.8 : 1);
-    pedido.dist = mix(longe(a), longe(b));
+    pedido.dist = mix(longe(a), longe(b)) + (ARCOS[nomeA + ">" + nomeB] || 0) * 4 * t * (1 - t);
     pedido.alvo.set(...a.alvo).lerp(new Vector3(...b.alvo), t);
     pedido.lado = estreito ? 0 : mix(a.lado, b.lado);
     pedido.portas = mix(a.portas, b.portas);
@@ -731,28 +745,50 @@ function iniciar() {
     if (!quadro) quadro = requestAnimationFrame(desenhar);
   }
   const chegar = (de, para, k) => de + (para - de) * k;
+  // meio do vão de cada porta, no espaço do carro
+  const VAOS = { Porta_Esquerda_Abrir: new Vector3(0.95, 0.9, 0), Porta_Direita_Abrir: new Vector3(-0.95, 0.9, 0) };
 
   function desenhar() {
     quadro = null;
     const dt = Math.min(relogio.getDelta(), 0.1);
-    const k = calmo.matches ? 1 : 1 - Math.exp(-dt * 5);
+    let k = calmo.matches ? 1 : 1 - Math.exp(-dt * 5);
     let mexendo = false;
-    // o trilho anda atrás da rolagem; as paradas saem do ponto em que ele está
-    if (trilho !== null && trilho !== trilhoPedido) {
-      trilho += (trilhoPedido - trilho) * (calmo.matches ? 1 : 1 - Math.exp(-dt * 8));
-      if (Math.abs(trilhoPedido - trilho) < 1e-4) trilho = trilhoPedido;
-      aplicarParadas(trilho);
+    let trocou = false;        // a câmera acabou de trocar de lugar no escuro
+    if (corte) {
+      // espera a imagem apagar e a página parar de correr; só então troca
+      mexendo = true;
+      corte += dt;
+      if (corte > APAGA && Math.abs(trilhoPedido - rolagemAntes) < 3 * dt) {
+        trilho = trilhoCam = trilhoPedido;
+        corte = 0;
+        trocou = true;
+        k = 1;
+        aplicarParadas(trilhoCam);
+        mostrarPalco();
+      }
+    } else if (trilho !== null && trilhoCam !== trilhoPedido) {
+      // o trilho anda atrás da rolagem; as paradas saem do ponto em que ele está
+      if (calmo.matches) trilho = trilhoCam = trilhoPedido;
+      trilho += (trilhoPedido - trilho) * (1 - Math.exp(-dt * 8));
+      trilhoCam += (trilho - trilhoCam) * k;
+      if (Math.abs(trilhoPedido - trilhoCam) < 1e-4) trilho = trilhoCam = trilhoPedido;
+      aplicarParadas(trilhoCam);
       mexendo = true;
     }
+    rolagemAntes = trilhoPedido;
 
-    atual.dir.lerp(pedido.dir, k).normalize();
-    atual.alvo.lerp(pedido.alvo, k);
-    atual.dist = chegar(atual.dist, pedido.dist, k);
-    atual.lado = chegar(atual.lado, pedido.lado, k);
-    atual.local = chegar(atual.local, pedido.local, k);
-    atual.subir = chegar(atual.subir, pedido.subir, k);
-    atual.fov = chegar(atual.fov, pedido.fov, k);
-    atual.foco = chegar(atual.foco, pedido.foco, k);
+    // O trilho já vem amortecido: a câmera fica exatamente em cima dele. Só o
+    // "Monte o seu" ainda desliza, porque lá ela também muda de lugar por escolha
+    // (rodas, pinças...), sem rolagem; a folga some aos poucos na saída da seção.
+    const kc = trocou || calmo.matches || pesoMonte <= 0 ? 1 : 1 - Math.exp(-dt * 5 / pesoMonte);
+    atual.dir.lerp(pedido.dir, kc).normalize();
+    atual.alvo.lerp(pedido.alvo, kc);
+    atual.dist = chegar(atual.dist, pedido.dist, kc);
+    atual.lado = chegar(atual.lado, pedido.lado, kc);
+    atual.local = chegar(atual.local, pedido.local, kc);
+    atual.subir = chegar(atual.subir, pedido.subir, kc);
+    atual.fov = chegar(atual.fov, pedido.fov, kc);
+    atual.foco = chegar(atual.foco, pedido.foco, kc);
     if (Math.abs(camera.fov - atual.fov) > 1e-3) { camera.fov = atual.fov; camera.updateProjectionMatrix(); }
     // abertura: multiplicadores de luz (0 = apagado) e a câmera chegando
     let mFarol = 1, mFacho = 1, mContra = 1, mLuz = 1;
@@ -909,11 +945,19 @@ function iniciar() {
 
     if (mixer) {
       const kp = calmo.matches ? 1 : 1 - Math.exp(-dt * 4);
+      // onde a câmera vai estar neste quadro, em relação ao carro
+      const olho = raiz.worldToLocal(dirCam.clone().multiplyScalar(atual.dist).add(alvoCam));
       for (const nome in acoes) {
         // a porta do passageiro (direita, lado -x) pode ficar fechada enquanto a do motorista abre
         const daRolagem = nome === "Capo_Abrir" ? pedido.capo : nome === "Porta_Direita_Abrir" ? pedido.carona : pedido.portas;
         const meta = Math.max(botoes[nome], daRolagem);
         aberturas[nome] = chegar(aberturas[nome], meta, kp);
+        // numa rolagem rápida a câmera chegaria ao vão antes de a porta abrir:
+        // perto do vão, a porta que a cena pede já está aberta
+        const vao = VAOS[nome];
+        if (vao && daRolagem > 0.02) {
+          aberturas[nome] = Math.max(aberturas[nome], 1 - MathUtils.smoothstep(olho.distanceTo(vao), 1, 1.8));
+        }
         if (Math.abs(aberturas[nome] - meta) > 1e-3) mexendo = true;
         const a = acoes[nome];
         a.time = aberturas[nome] * a.getClip().duration;
