@@ -444,6 +444,18 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
 .asa-botao { display: block; width: fit-content; min-height: 44px; margin-top: 1rem; }
 .asa-botao[hidden] { display: none; }
 
+/* Entrar crescendo (28/12, pedido do Edinardo, da vitrine do canal Não Codei):
+   as telinhas que explicam o carro surgem menores e crescem até o tamanho
+   certo. A curva passa de 1 e volta, por isso dá o efeito de mola. O main.js
+   põe .fx-pop na telinha e .run quando ela aparece na tela, uma vez só; o texto
+   que troca dentro dela usa a mesma mola (.etapa, .cockpit__passo, .peca). */
+:root { --mola: cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes pop { from { opacity: 0; transform: scale(.7); } }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-pop { opacity: 0; transform: scale(.7); }
+  .fx-pop.run { opacity: 1; transform: none; animation: pop .55s var(--mola); }
+}
+
 /* Ao volante (cockpit): a porta abre, a câmera entra e chega perto de cada
    parte. Como no "Peça por peça", o texto fica preso na tela e troca a cada
    marco; os marcos dão o tamanho da rolagem e as paradas da câmera ---------- */
@@ -469,10 +481,9 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
   inset: 0 0 auto;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(.75rem);
-  transition: opacity .35s ease, transform .35s ease, visibility 0s linear .35s;
+  transition: opacity .15s ease, visibility 0s linear .15s;
 }
-.cockpit__passo.ativa { position: relative; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.cockpit__passo.ativa { position: relative; opacity: 1; visibility: visible; transition: none; animation: pop .55s var(--mola); }
 .cockpit__passo h3 { font-size: var(--t-1); font-weight: 600; border-top: 1px solid var(--fio); padding-top: 1.1rem; }
 .cockpit__passo p { margin-top: .5rem; color: var(--cinza); }
 .cockpit__intro { max-width: 34ch; }
@@ -526,12 +537,11 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
 .peca {
   grid-area: 1 / 1;
   opacity: 0;
-  transform: translateY(.75rem);
-  transition: opacity .35s ease, transform .35s ease;
+  transition: opacity .15s ease;
 }
-.peca.ativa { opacity: 1; transform: none; }
+.peca.ativa { opacity: 1; transition: none; animation: pop .55s var(--mola); }
 .peca h3 { font-size: var(--t-1); font-weight: 600; border-top: 1px solid var(--fio); padding-top: 1.1rem; }
-/* a peça recortada entra deslizando um pouco quando o marco dela chega; o
+/* a peça recortada cresce junto com o texto quando o marco dela chega; o
    espaço dela só se abre na peça ativa, então o painel cresce e encolhe macio */
 .peca__foto {
   margin: 0;
@@ -547,11 +557,7 @@ html.arrastando-carro, html.arrastando-carro body { cursor: grabbing; user-selec
   height: auto;
   max-height: min(16.5rem, 30vh, 100vh - 32rem);
   object-fit: contain;
-  opacity: 0;
-  transform: translateX(1.5rem) scale(.97);
-  transition: opacity .6s ease .1s, transform .8s cubic-bezier(.2, .7, .2, 1) .1s;
 }
-.peca.ativa .peca__foto img { opacity: 1; transform: none; }
 /* peça em pé ou redonda (não tão larga) ganha um pouco mais de altura */
 .peca.ativa .peca__foto--alta { max-height: min(20rem, 34vh, 100vh - 32rem); }
 .peca__foto--alta img { max-height: min(20rem, 34vh, 100vh - 32rem); }
@@ -1004,10 +1010,9 @@ html:not(.tem-3d) .monte__grupo, html:not(.tem-3d) .monte__resumo { display: non
   border-left: 2px solid var(--linha);
   padding-left: 1.25rem;
   opacity: 0;
-  transform: translateY(.75rem);
-  transition: opacity .35s ease, transform .35s ease;
+  transition: opacity .15s ease;
 }
-.etapa.ativa { opacity: 1; transform: none; border-left-color: var(--giz); }
+.etapa.ativa { opacity: 1; transition: none; border-left-color: var(--giz); animation: pop .55s var(--mola); }
 .etapa h3 { font-size: var(--t-1); }
 .etapa p { margin-top: .5rem; color: var(--cinza); max-width: 40ch; }
 

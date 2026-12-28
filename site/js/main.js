@@ -166,6 +166,27 @@ if (letreiro) {
   pedir();
 }
 
+// Entrar crescendo: cada telinha que explica o carro surge com efeito de mola
+// (.fx-pop e .run, no CSS) quando boa parte dela já está na tela, uma vez só.
+// Metade da telinha, ou 40% da altura da tela quando ela é mais alta que a tela.
+{
+  const telinhas = document.querySelectorAll(
+    ".motor__texto, .conta-giros, .engenharia__texto, .pista__dentro, .cockpit__dentro, .pecas__dentro");
+  const vigia = new IntersectionObserver((itens) => {
+    for (const { target, isIntersecting, intersectionRect, boundingClientRect } of itens) {
+      if (!isIntersecting) continue;
+      if (intersectionRect.height < Math.min(boundingClientRect.height * 0.5, innerHeight * 0.4)) continue;
+      vigia.unobserve(target);
+      target.classList.add("run");
+      // no fim, a telinha volta ao estilo dela, sem sobra da animação
+      target.addEventListener("animationend", (e) => {
+        if (e.target === target) target.classList.remove("fx-pop", "run");
+      });
+    }
+  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
+  telinhas.forEach((t) => { t.classList.add("fx-pop"); vigia.observe(t); });
+}
+
 // Peça por peça e Ao volante: o texto ativo é o do marco mais perto do meio
 // da tela. A câmera do carro segue os mesmos marcos (data-cena), no carro3d.js.
 // No "Ao volante", vários marcos mostram o mesmo texto (data-passo).
