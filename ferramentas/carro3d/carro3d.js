@@ -5,7 +5,7 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, AnimationMixer, PMREMGenerator, DirectionalLight,
   ACESFilmicToneMapping, SRGBColorSpace, Clock, Vector3, Color, Box3, Mesh, PlaneGeometry,
-  ShadowMaterial, MeshBasicMaterial, CanvasTexture, PCFSoftShadowMap, BoxGeometry, SphereGeometry,
+  MeshBasicMaterial, CanvasTexture, PCFSoftShadowMap, BoxGeometry, SphereGeometry,
   BackSide, PointLight, MathUtils, Sprite, SpriteMaterial, AdditiveBlending, CircleGeometry, MeshStandardMaterial,
   Raycaster, Vector2, PropertyBinding, HemisphereLight,
 } from "three";
@@ -14,6 +14,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { manchaSuave, brilhoFino } from "./luz.js";
 import { montarGaragem, criarGaragem } from "./garagem.js";
 import { criarReflexo } from "./reflexo.js";
+import { CAMADA_SOMBRA } from "./piso.js";
 import { prepararCores, comporFoto } from "./configurador.js";
 import { criarVento } from "./vento.js";
 import { detalharCockpit } from "./cockpit.js";
@@ -277,38 +278,15 @@ function iniciar() {
   const cabine = new PointLight(0xfff1e2, 0, 2.2, 2);
   cabine.position.set(0, 0.9, 0.1);
 
-  // Chão invisível que só mostra a sombra, mais uma sombra de contato bem
-  // escura e difusa logo embaixo do carro.
-  const chao = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: 0.72, depthWrite: false }));
-  chao.rotation.x = -Math.PI / 2;
-  chao.receiveShadow = true;
-  chao.renderOrder = -2;
-  cena.add(chao);
-  const contato = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
-    map: manchaSuave(), transparent: true, depthWrite: false, color: 0x000000, opacity: 0.85,
-  }));
-  contato.rotation.x = -Math.PI / 2;
-  contato.renderOrder = -1;
-  contato.layers.set(1);
-  // Poça de luz no chão: um pouco mais clara que o fundo, para a sombra aparecer.
-  const poca = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
-    map: manchaSuave(), transparent: true, depthWrite: false, color: 0x8a9099, opacity: 0.1,
-  }));
-  poca.rotation.x = -Math.PI / 2;
-  poca.renderOrder = -3;
-  cena.add(poca);
-  // Reflexo difuso do carro no chão de epóxi (desenhado por cima da sombra)
+  // Tapete de placas e luminária de hexágonos. O piso (piso.js) recebe a
+  // sombra da luz principal, a sombra da luz do teto e o reflexo do carro.
   const reflexo = criarReflexo({ larguraMax: celular ? 512 : 1600, escala: celular ? 0.5 : 0.75 });
-  reflexo.material.uniforms.forca.value = 0.34; // placas de plástico com frisos refletem pouco
-  reflexo.chao.renderOrder = -0.5;
-  cena.add(reflexo.chao);
-  // Tapete de placas e luminária de hexágonos
-  const garagem = criarGaragem({ renderer, ambiente: cena.environment });
+  const garagem = criarGaragem({ renderer, ambiente: cena.environment, celular, reflexo });
   cena.add(garagem.grupo);
   // Teste da luz (checar-luz.js): em algumas placas de vídeo o reflexo da
   // garagem ou a sombra falham e o carro fica quase preto. Sem reflexo entra
   // uma luz de reserva (céu e réguas das paredes, como no reflexo); sem
-  // sombra, a luz principal deixa de fazer sombra e fica só a de contato.
+  // sombra, a luz principal deixa de fazer sombra e fica só a da luz do teto.
   const teste = checarLuz(renderer, cena.environment);
   document.documentElement.dataset.luz = [teste.ambiente ? "reflexo" : "reserva", teste.sombra ? "sombra" : "sem-sombra",
     ...teste.leituras].join(" ");
@@ -316,7 +294,6 @@ function iniciar() {
   if (!teste.ambiente) {
     cena.environment = null;
     garagem.semAmbiente();
-    reflexo.chao.visible = false;
     const luzReserva = (l, forca, x, y, z) => {
       l.intensity = l.userData.forca = forca;
       l.position.set(x, y, z);
@@ -332,14 +309,14 @@ function iniciar() {
   if (!teste.sombra) {
     renderer.shadowMap.enabled = false;
     luz.castShadow = false;
-    chao.visible = false;
   }
-  // O que fica só no chão (sombra, poça, facho, halos) mora na camada 1:
-  // a câmera principal vê tudo, a câmera do reflexo só vê o carro.
-  for (const o of [chao, poca]) o.layers.set(1);
+  // O que não é o carro (piso, facho, halos) mora na camada 1: a câmera
+  // principal vê tudo, a câmera do reflexo só vê o carro.
   // A sombra só é refeita quando algo muda nela (giro, portas, luz), não a cada quadro.
   renderer.shadowMap.autoUpdate = false;
-  let sombraAntes = "";
+  let sombraAntes = "", formaAntes = "";
+  // se a placa de vídeo reiniciar, as sombras guardadas se perdem: faz de novo
+  renderer.domElement.addEventListener("webglcontextrestored", () => { sombraAntes = formaAntes = ""; pedirQuadro(); });
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
   camera.layers.enable(1);
 
@@ -585,23 +562,17 @@ function iniciar() {
       if (nome === "Pintura" && o.material.isMeshPhysicalMaterial) o.material.clearcoat = 0.6;
       // vidro deixa a luz entrar na cabine; o resto faz e recebe sombra
       o.castShadow = !/Vidro|Lente/.test(nome);
+      if (o.castShadow) o.layers.enable(CAMADA_SOMBRA);
       o.receiveShadow = true;
       if (/LED_Branco|Lanterna/.test(nome)) {
         if (!emissivos.includes(o.material)) emissivos.push(o.material);
         lampadas.push(o);
       }
     });
-    // chão na altura dos pneus, sombra de contato do tamanho do carro
+    // chão na altura dos pneus
     const caixa = new Box3().setFromObject(raiz);
-    chao.position.y = caixa.min.y + 0.002;
-    poca.position.y = caixa.min.y + 0.001;
-    reflexo.chao.position.y = caixa.min.y + 0.003;
     piso = caixa.min.y;
     garagem.grupo.position.y = caixa.min.y;
-    poca.scale.set(9, 7, 1);
-    contato.position.y = caixa.min.y + 0.004;
-    contato.scale.set((caixa.max.x - caixa.min.x) * 1.25, (caixa.max.z - caixa.min.z) * 1.12, 1);
-    raiz.add(contato); // gira junto com o carro
     acenderLuzes(caixa);
     // o modelo Weissach (16/12) já traz o brasão no nariz e no volante
     const weissach = !!raiz.getObjectByName("Modelo_Weissach");
@@ -744,7 +715,7 @@ function iniciar() {
     const horizonte = ((1 - p.y) / 2) * H;
     const luzX = ((p.x + 1) / 2) * W + W * 0.1;
     renderer.shadowMap.needsUpdate = true;
-    if (reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
+    if (teste.ambiente) reflexo.desenhar(renderer, cena, camera, piso);
     garagem.animar(camera.position, piso, 1, true);
     renderer.render(cena, camera);
     garagem.desenharGalpao(camera);
@@ -867,7 +838,6 @@ function iniciar() {
     recorte.intensity = luzAtual.contra * mContra;
     cena.environmentIntensity = 1.5 * mLuz;
     for (const l of reserva) l.intensity = l.userData.forca * mLuz;
-    poca.material.opacity = 0.15 * mLuz; // zona clara da vaga, embaixo da luminária
     if (facho) facho.material.opacity = 0.2 * mFacho;
     // os softboxes refletidos andam com a cena e com o giro do carro
     cena.environmentRotation.y = luzAtual.estudio - giroTotal * 0.5;
@@ -959,6 +929,7 @@ function iniciar() {
     camera.lookAt(alvoCam);
     garagem.grupo.rotation.y = giroTotal; // a vaga gira junto com o carro
     if (garagem.animar(camera.position, piso, mLuz, calmo.matches)) mexendo = true;
+    garagem.piso.animar(giroTotal, mLuz * luzAtual.forca / 3.2, !!raiz && teste.ambiente);
     // desloca a imagem para o carro ficar do lado oposto ao texto
     const subir = estreito ? altura * atual.subir : 0; // no celular o carro fica na metade de cima
     if (Math.abs(atual.lado) > 1e-3 || subir) {
@@ -976,12 +947,21 @@ function iniciar() {
       palco.style.setProperty("--foco", f);
       if (x) { palco.style.setProperty("--foco-x", x); palco.style.setProperty("--foco-y", y); }
     }
-    const sombraAgora = [giroTotal, luzAtual.chave.x, luzAtual.chave.y, luzAtual.chave.z,
-      ...Object.values(aberturas), asa ? asa.aberta : 0].map((v) => v.toFixed(3)).join();
+    // a sombra da luz do teto só muda quando algo abre ou fecha: o giro do carro
+    // leva a sombra junto
+    const formaAgora = [...Object.values(aberturas), asa ? asa.aberta : 0].map((v) => v.toFixed(3)).join();
+    if (raiz && formaAgora !== formaAntes) {
+      raiz.updateMatrixWorld();
+      garagem.piso.refazerSombra(renderer, cena, giroTotal, piso);
+      formaAntes = formaAgora;
+    }
+    // (!!raiz: refaz também quando o carro chega; sem isso o topo abria sem sombra)
+    const sombraAgora = [giroTotal, luzAtual.chave.x, luzAtual.chave.y, luzAtual.chave.z].map((v) => v.toFixed(3)).join()
+      + formaAgora + !!raiz;
     if (sombraAgora !== sombraAntes) { renderer.shadowMap.needsUpdate = true; sombraAntes = sombraAgora; }
     marcarHorizonte();
     posicionarAcao();
-    if (raiz && reflexo.chao.visible) reflexo.desenhar(renderer, cena, camera);
+    if (raiz && teste.ambiente) reflexo.desenhar(renderer, cena, camera, piso);
     renderer.render(cena, camera);
     garagem.desenharGalpao(camera);
     if (mexendo) pedirQuadro();
